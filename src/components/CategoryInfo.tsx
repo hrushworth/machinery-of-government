@@ -110,7 +110,7 @@ export default function CategoryInfo({ category, subtype, onClose, onSelectEleme
   if (!info) {
     return (
       <div className="category-info">
-        <div className="element-header">
+        <div className="element-header element-header-ruled">
           <h2>Information not available</h2>
           <button 
             className="close-button-header" 
@@ -126,7 +126,7 @@ export default function CategoryInfo({ category, subtype, onClose, onSelectEleme
 
   return (
     <div className="category-info">
-      <div className="element-header">
+      <div className="element-header element-header-ruled">
         <div className="header-content">
           <h2>{info.emoji} {info.title}</h2>
         </div>
@@ -145,21 +145,21 @@ export default function CategoryInfo({ category, subtype, onClose, onSelectEleme
 
       {elementsOfType.length > 0 && (
         <div className="category-section">
-          <h3>All {info.title}s ({elementsOfType.length})</h3>
+          <h3 className="section-label">All {info.title}s ({elementsOfType.length})</h3>
           <ul className="category-elements-list">
             {elementsOfType.sort((a, b) => a.name.localeCompare(b.name)).map(el => (
               <li 
                 key={el.id}
-                className="category-element-item"
+                className="list-card category-element-item"
                 onClick={() => onSelectElement(el.id)}
                 style={{ borderLeftColor: getElementColor(el.category, el.subtype) }}
                 role="button"
                 tabIndex={0}
                 onKeyDown={(e) => e.key === 'Enter' && onSelectElement(el.id)}
               >
-                <strong>{el.name}</strong>
-                {el.currentHolder && <p className="category-element-holder">{el.currentHolder}</p>}
-                <p>{el.description}</p>
+                <strong className="list-card-name">{el.name}</strong>
+                {el.currentHolder && <p className="list-card-note category-element-holder">{el.currentHolder}</p>}
+                <p className="list-card-note">{el.description}</p>
               </li>
             ))}
           </ul>

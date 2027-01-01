@@ -4,6 +4,7 @@ import {
   LineChart, Line, XAxis, YAxis, CartesianGrid,
 } from 'recharts'
 import type { StaffProfile } from '../data/staffing'
+import { SERIES_COLOURS, SERIES_OTHER } from '../utils/colors'
 import './StaffTab.css'
 
 interface StaffTabProps {
@@ -16,12 +17,12 @@ type ChartView = 'grade' | 'org' | 'profession'
 type Scope = 'group' | 'core'
 
 const GRADE_COLOURS: Record<string, string> = {
-  scs:   '#8e44ad',
-  g67:   '#2980b9',
-  sheo:  '#27ae60',
-  eo:    '#e67e22',
-  aaao:  '#c0392b',
-  other: '#7f8c8d',
+  scs:   SERIES_COLOURS[3],
+  g67:   SERIES_COLOURS[0],
+  sheo:  SERIES_COLOURS[1],
+  eo:    SERIES_COLOURS[2],
+  aaao:  SERIES_COLOURS[4],
+  other: SERIES_COLOURS[11],
 }
 
 const GRADE_LABELS: Record<string, string> = {
@@ -32,11 +33,6 @@ const GRADE_LABELS: Record<string, string> = {
   aaao:  'AA / AO',
   other: 'Unreported Grade',
 }
-
-const ORG_COLOURS = [
-  '#2980b9', '#27ae60', '#e67e22', '#8e44ad', '#c0392b',
-  '#16a085', '#d35400', '#2c3e50', '#f39c12', '#1abc9c', '#e91e63',
-]
 
 const OTHER_THRESHOLD = 0.02
 
@@ -56,18 +52,10 @@ function collapseSmall(
   }
   const pieData = [...main]
   if (small.length > 0) {
-    pieData.push({ name: 'Other', value: small.reduce((s, e) => s + e.value, 0), fill: '#bdc3c7' })
+    pieData.push({ name: 'Other', value: small.reduce((s, e) => s + e.value, 0), fill: SERIES_OTHER })
   }
   return { pieData, colourMap }
 }
-
-// A palette of 20 distinct colours for professions
-const PROFESSION_COLOURS = [
-  '#2980b9', '#27ae60', '#e67e22', '#8e44ad', '#c0392b',
-  '#16a085', '#d35400', '#f39c12', '#1abc9c', '#e91e63',
-  '#2c3e50', '#7f8c8d', '#6c3483', '#1a5276', '#1e8449',
-  '#784212', '#117a65', '#943126', '#1f618d', '#b7950b',
-]
 
 function formatHeadcount(n: number): string {
   if (n >= 1000) return `${(n / 1000).toFixed(1)}k`
@@ -130,7 +118,7 @@ export default function StaffTab({ staffHistory, onSelectElement }: StaffTabProp
   const orgAllEntries: PieEntry[] = orgs.map((org, i) => ({
     name: org.label,
     value: org.grades.total,
-    fill: ORG_COLOURS[i % ORG_COLOURS.length],
+    fill: SERIES_COLOURS[i % SERIES_COLOURS.length],
     elementId: org.orgId || undefined,
   })).filter(e => e.value > 0)
   const orgTotal = orgAllEntries.reduce((s, e) => s + e.value, 0)
@@ -144,7 +132,7 @@ export default function StaffTab({ staffHistory, onSelectElement }: StaffTabProp
         .map(([name, value], i) => ({
           name,
           value,
-          fill: PROFESSION_COLOURS[i % PROFESSION_COLOURS.length],
+          fill: SERIES_COLOURS[i % SERIES_COLOURS.length],
         }))
     : []
   const profTotal = profAllEntries.reduce((s, e) => s + e.value, 0)
@@ -204,9 +192,9 @@ export default function StaffTab({ staffHistory, onSelectElement }: StaffTabProp
     if (!active || !payload?.length) return null
     const point = payload[0].payload
     return (
-      <div className="staff-tooltip">
-        <div className="staff-tooltip-label">{point.year}</div>
-        <div className="staff-tooltip-value">{point.total.toLocaleString()}</div>
+      <div className="tooltip">
+        <div className="tooltip-label">{point.year}</div>
+        <div className="tooltip-value">{point.total.toLocaleString()}</div>
       </div>
     )
   }
@@ -216,9 +204,9 @@ export default function StaffTab({ staffHistory, onSelectElement }: StaffTabProp
     const { name, value } = payload[0]
     const pct = ((value / pieTotal) * 100).toFixed(1)
     return (
-      <div className="staff-tooltip">
-        <div className="staff-tooltip-label">{name}</div>
-        <div className="staff-tooltip-value">{value.toLocaleString()} ({pct}%)</div>
+      <div className="tooltip">
+        <div className="tooltip-label">{name}</div>
+        <div className="tooltip-value">{value.toLocaleString()} ({pct}%)</div>
       </div>
     )
   }
@@ -229,11 +217,11 @@ export default function StaffTab({ staffHistory, onSelectElement }: StaffTabProp
                                           'Breakdown by profession'
 
   return (
-    <div className="staff-tab">
+    <div className="data-tab">
       {/* Summary */}
-      <div className="staff-summary">
-        <div className="staff-summary-year">Civil Service Statistics — {year}</div>
-        <div className="staff-summary-total">
+      <div className="data-summary">
+        <div className="section-label">Civil Service Statistics — {year}</div>
+        <div>
           <span className="staff-total-value">{activeGrades.total.toLocaleString()}</span>
           <span className="staff-total-label"> civil servants (headcount)</span>
         </div>
@@ -249,11 +237,11 @@ export default function StaffTab({ staffHistory, onSelectElement }: StaffTabProp
 
       {/* Year selector — only when more than one year is recorded */}
       {staffHistory.length > 1 && (
-        <div className="breakdown-bar">
+        <div className="switch-row">
           {staffHistory.map(p => (
             <button
               key={p.year}
-              className={`breakdown-btn${p.year === year ? ' breakdown-btn-active' : ''}`}
+              className={`switch-button${p.year === year ? ' switch-button-active' : ''}`}
               onClick={() => setSelectedYear(p.year)}
             >
               {p.year}
@@ -264,15 +252,15 @@ export default function StaffTab({ staffHistory, onSelectElement }: StaffTabProp
 
       {/* Scope toggle — only when core grades exist */}
       {hasCoreScope && (
-        <div className="breakdown-bar">
+        <div className="switch-row">
           <button
-            className={`breakdown-btn${effectiveScope === 'group' ? ' breakdown-btn-active' : ''}`}
+            className={`switch-button${effectiveScope === 'group' ? ' switch-button-active' : ''}`}
             onClick={() => setScope('group')}
           >
             Whole group
           </button>
           <button
-            className={`breakdown-btn${effectiveScope === 'core' ? ' breakdown-btn-active' : ''}`}
+            className={`switch-button${effectiveScope === 'core' ? ' switch-button-active' : ''}`}
             onClick={() => setScope('core')}
           >
             Core department
@@ -282,16 +270,16 @@ export default function StaffTab({ staffHistory, onSelectElement }: StaffTabProp
 
       {/* Chart-type switcher */}
       {(hasOrgs || hasProfessions) && (
-        <div className="breakdown-bar">
+        <div className="switch-row">
           <button
-            className={`breakdown-btn${effectiveChartView === 'grade' ? ' breakdown-btn-active' : ''}`}
+            className={`switch-button${effectiveChartView === 'grade' ? ' switch-button-active' : ''}`}
             onClick={() => setChartView('grade')}
           >
             By Grade
           </button>
           {hasOrgs && (
             <button
-              className={`breakdown-btn${effectiveChartView === 'org' ? ' breakdown-btn-active' : ''}`}
+              className={`switch-button${effectiveChartView === 'org' ? ' switch-button-active' : ''}`}
               onClick={() => setChartView('org')}
             >
               By Organisation
@@ -299,7 +287,7 @@ export default function StaffTab({ staffHistory, onSelectElement }: StaffTabProp
           )}
           {hasProfessions && (
             <button
-              className={`breakdown-btn${effectiveChartView === 'profession' ? ' breakdown-btn-active' : ''}`}
+              className={`switch-button${effectiveChartView === 'profession' ? ' switch-button-active' : ''}`}
               onClick={() => setChartView('profession')}
             >
               By Profession
@@ -309,8 +297,8 @@ export default function StaffTab({ staffHistory, onSelectElement }: StaffTabProp
       )}
 
       {/* Pie chart */}
-      <div className="staff-chart-section">
-        <div className="budget-section-label">{chartLabel}</div>
+      <div className="data-section staff-section">
+        <div className="section-label">{chartLabel}</div>
         <ResponsiveContainer width="100%" height={200}>
           <PieChart>
             <Pie
@@ -329,21 +317,16 @@ export default function StaffTab({ staffHistory, onSelectElement }: StaffTabProp
         </ResponsiveContainer>
 
         {/* Legend table — always shows all entries; small ones get a grey dot */}
-        <table className="staff-breakdown-table">
+        <table className="data-table">
           <tbody>
             {activeLegendEntries.map(entry => {
               const colour = activeColourMap.get(entry.name)
               return (
                 <tr key={entry.name}>
-                  <td className="bbt-swatch">
-                    {colour
-                      ? <span className="bbt-dot" style={{ backgroundColor: colour }} />
-                      : <span className="bbt-dot bbt-dot-other" />
-                    }
-                  </td>
-                  <td className="bbt-label">{entry.name}</td>
-                  <td className="bbt-amount">{entry.value.toLocaleString()}</td>
-                  <td className="bbt-pct">{((entry.value / pieTotal) * 100).toFixed(1)}%</td>
+                  <td className="data-table-swatch"><span style={{ background: colour ?? SERIES_OTHER }} /></td>
+                  <td className="data-table-label">{entry.name}</td>
+                  <td className="data-table-amount">{entry.value.toLocaleString()}</td>
+                  <td className="data-table-percent">{((entry.value / pieTotal) * 100).toFixed(1)}%</td>
                 </tr>
               )
             })}
@@ -353,8 +336,8 @@ export default function StaffTab({ staffHistory, onSelectElement }: StaffTabProp
 
       {/* Org detail table — visible in grade view too, showing each sub-org's grade breakdown */}
       {hasOrgs && effectiveChartView === 'grade' && effectiveScope === 'group' && (
-        <div className="staff-chart-section">
-          <div className="budget-section-label">Grade breakdown by organisation</div>
+        <div className="data-section staff-section">
+          <div className="section-label">Grade breakdown by organisation</div>
           <table className="staff-org-table">
             <thead>
               <tr>
@@ -371,7 +354,7 @@ export default function StaffTab({ staffHistory, onSelectElement }: StaffTabProp
               {orgs.map(org => (
                 <tr
                   key={org.label}
-                  className={org.orgId && onSelectElement ? 'sot-row-clickable' : ''}
+                  className={org.orgId && onSelectElement ? 'data-row-clickable' : ''}
                   onClick={() => org.orgId && onSelectElement && onSelectElement(org.orgId)}
                 >
                   <td className="sot-org">
@@ -395,21 +378,21 @@ export default function StaffTab({ staffHistory, onSelectElement }: StaffTabProp
 
       {/* Headcount trend over the recorded years */}
       {hasTrend && (
-        <div className="staff-chart-section">
-          <div className="budget-section-label">
+        <div className="data-section staff-section">
+          <div className="section-label">
             Headcount over time{effectiveScope === 'core' ? ' (core department)' : ''}
           </div>
           <ResponsiveContainer width="100%" height={160}>
             <LineChart data={trendData} margin={{ top: 12, right: 16, bottom: 4, left: 4 }}>
-              <CartesianGrid stroke="#eaecee" vertical={false} />
+              <CartesianGrid stroke="var(--border)" vertical={false} />
               <XAxis
                 dataKey="year"
-                tick={{ fontSize: 11, fill: '#7f8c8d' }}
-                axisLine={{ stroke: '#d5dbdb' }}
+                tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
+                axisLine={{ stroke: 'var(--border-control)' }}
                 tickLine={false}
               />
               <YAxis
-                tick={{ fontSize: 11, fill: '#7f8c8d' }}
+                tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
                 tickFormatter={formatHeadcount}
                 axisLine={false}
                 tickLine={false}
@@ -419,24 +402,24 @@ export default function StaffTab({ staffHistory, onSelectElement }: StaffTabProp
               <Line
                 type="monotone"
                 dataKey="total"
-                stroke="#2980b9"
+                stroke="var(--accent)"
                 strokeWidth={2}
-                dot={{ r: 3, fill: '#2980b9' }}
+                dot={{ r: 3, fill: 'var(--accent)' }}
                 activeDot={{ r: 5 }}
               />
             </LineChart>
           </ResponsiveContainer>
 
-          <table className="staff-breakdown-table">
+          <table className="data-table">
             <tbody>
               {[...trendData].reverse().map(d => (
                 <tr
                   key={d.year}
-                  className={`stt-row${d.year === year ? ' stt-row-active' : ''}`}
+                  className={`data-row-clickable${d.year === year ? ' stt-row-active' : ''}`}
                   onClick={() => setSelectedYear(d.year)}
                 >
-                  <td className="bbt-label">{d.year}</td>
-                  <td className="bbt-amount">{d.total.toLocaleString()}</td>
+                  <td className="data-table-label">{d.year}</td>
+                  <td className="data-table-amount">{d.total.toLocaleString()}</td>
                 </tr>
               ))}
             </tbody>
@@ -445,7 +428,7 @@ export default function StaffTab({ staffHistory, onSelectElement }: StaffTabProp
       )}
 
       {/* Footer */}
-      <div className="staff-footer">
+      <div className="data-footer">
         <a
           className="external-link"
           href={`https://www.gov.uk/government/statistics/civil-service-statistics-${releaseYear}`}
@@ -454,13 +437,13 @@ export default function StaffTab({ staffHistory, onSelectElement }: StaffTabProp
         >
           Civil Service Statistics {releaseYear} ↗
         </a>
-        <p className="staff-notes">
+        <p>
           Headcount as at 31 March {releaseYear}. Figures rounded to nearest 5.
           Cells with fewer than 5 staff are suppressed (shown as 0).
           'Other' grade includes unclassified and unreported grades.
           Profession data from Table 8; grade data from Table 20.
         </p>
-        <p className="staff-ogl">
+        <p>
           Contains public sector information licensed under the{' '}
           <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" target="_blank" rel="noopener noreferrer">
             Open Government Licence v3.0

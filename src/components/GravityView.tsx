@@ -2,8 +2,7 @@ import React, { useEffect, useRef, useCallback } from 'react'
 import cytoscape from 'cytoscape'
 import cola from 'cytoscape-cola'
 import { govElements } from '../data/elements'
-import { getElementColor } from '../utils/colors'
-import './GravityView.css'
+import { CHART_COLOURS, chartTheme, elementNodeStyles, getElementColor, getElementStyle } from '../utils/colors'
 
 cytoscape.use(cola)
 
@@ -175,6 +174,7 @@ export default function GravityView({ onSelectElement, onDeselect, onReset, sele
   const prevPreviewedIdRef = useRef<string | null>(null)
   const previewedElementIdRef = useRef<string | null>(null)
   const isMobileRef = useRef(isMobile)
+  const darkModeRef = useRef(darkMode)
   const removedElementsRef = useRef<cytoscape.CollectionReturnValue | null>(null)
 
   const highlightNode = useCallback((cy: cytoscape.Core, hoveredId: string | null, _pinned: boolean) => {
@@ -219,7 +219,7 @@ export default function GravityView({ onSelectElement, onDeselect, onReset, sele
       const src = e.source().id()
       const tgt = e.target().id()
       if (highlight.has(src) && highlight.has(tgt)) {
-        e.style({ 'opacity': 1, 'line-color': '#333', 'target-arrow-color': '#333', 'width': '2px', 'z-index': 200 })
+        e.style({ 'opacity': 1, 'line-color': chartTheme(darkModeRef.current).highlightedEdge, 'target-arrow-color': chartTheme(darkModeRef.current).highlightedEdge, 'width': '2px', 'z-index': 200 })
       } else {
         e.style({ 'opacity': 0.04 })
       }
@@ -351,7 +351,7 @@ export default function GravityView({ onSelectElement, onDeselect, onReset, sele
             'label': 'data(label)',
             'text-valign': 'center',
             'text-halign': 'center',
-            'color': '#222',
+            'color': CHART_COLOURS.nodeText,
             'font-size': '10px',
             'min-zoomed-font-size': '10px',
             'font-weight': 'bold',
@@ -365,75 +365,12 @@ export default function GravityView({ onSelectElement, onDeselect, onReset, sele
             'z-index': 1,
           } as any,
         },
-        {
-          selector: 'node[category="official"]',
-          style: { 'shape': 'ellipse', 'border-color': '#c0392b' },
-        },
-        {
-          selector: 'node[category="official"][subtype="prime-minister"]',
-          style: { 'shape': 'heptagon', 'border-color': '#5c0000' },
-        },
-        {
-          selector: 'node[category="official"][subtype="cabinet-minister"]',
-          style: { 'shape': 'octagon', 'border-color': '#922b21' },
-        },
-        {
-          selector: 'node[category="official"][subtype="junior-minister"]',
-          style: { 'shape': 'ellipse', 'border-color': '#cd6155' },
-        },
-        {
-          selector: 'node[category="official"][subtype="civil-servant"]',
-          style: { 'shape': 'ellipse', 'border-color': '#2980b9' },
-        },
-        {
-          selector: 'node[category="official"][subtype="independent"]',
-          style: { 'shape': 'ellipse', 'border-color': '#229954' },
-        },
-        {
-          selector: 'node[category="department"]',
-          style: { 'shape': 'rectangle', 'border-color': '#e74c3c' },
-        },
-        {
-          selector: 'node[category="department"][subtype="non-ministerial"]',
-          style: { 'shape': 'rectangle', 'border-color': '#2980b9' },
-        },
-        {
-          selector: 'node[category="department"][subtype="agency"]',
-          style: { 'shape': 'roundrectangle', 'border-color': '#7d3c98' },
-        },
-        {
-          selector: 'node[category="department"][subtype="division-directorate"]',
-          style: { 'shape': 'roundrectangle', 'border-color': '#e74c3c' },
-        },
-        {
-          selector: 'node[category="body"]',
-          style: { 'shape': 'diamond', 'border-color': '#229954' },
-        },
-        {
-          selector: 'node[category="body"][subtype="advisory-ndpb"]',
-          style: { 'shape': 'diamond', 'border-color': '#b7950b' },
-        },
-        {
-          selector: 'node[category="body"][subtype="tribunal"]',
-          style: { 'shape': 'diamond', 'border-color': '#5d6d7e' },
-        },
-        {
-          selector: 'node[category="body"][subtype="public-corporation"]',
-          style: { 'shape': 'rhomboid', 'height': `${NODE_SIZE * 0.75}px`, 'border-color': '#1a5276' },
-        },
-        {
-          selector: 'node[category="body"][subtype="royal-charter-body"]',
-          style: { 'shape': 'rhomboid', 'height': `${NODE_SIZE * 0.75}px`, 'border-color': '#6c3483' },
-        },
-        {
-          selector: 'node[category="body"][subtype="other"]',
-          style: { 'shape': 'rhomboid', 'height': `${NODE_SIZE * 0.75}px`, 'border-color': '#616a6b' },
-        },
+        ...elementNodeStyles(NODE_SIZE),
         {
           selector: 'node[category="group"]',
           style: {
             'shape': 'roundrectangle',
-            'border-color': '#922b21',
+            'border-color': getElementStyle('group', 'cabinet').border,
             'border-width': '1.5px',
             'background-opacity': 0.35,
             'label': 'data(label)',
@@ -441,7 +378,7 @@ export default function GravityView({ onSelectElement, onDeselect, onReset, sele
             'font-weight': 'bold',
             'text-valign': 'top',
             'text-margin-y': '8px',
-            'color': '#922b21',
+            'color': getElementStyle('group', 'cabinet').border,
           } as any,
         },
         {
@@ -459,14 +396,14 @@ export default function GravityView({ onSelectElement, onDeselect, onReset, sele
           selector: 'node.gv-previewed',
           style: {
             'border-width': '3px',
-            'border-color': '#2980b9',
+            'border-color': CHART_COLOURS.previewed,
             'opacity': 1,
             'z-index': 450,
             'font-size': '13px',
             'font-weight': 'bold',
             'min-zoomed-font-size': '8px',
-            'color': '#1a1a1a',
-            'text-background-color': 'white',
+            'color': CHART_COLOURS.nodeText,
+            'text-background-color': CHART_COLOURS.nodeTextBackground,
             'text-background-opacity': 0.95,
             'text-background-padding': '4px',
             'text-background-shape': 'roundrectangle',
@@ -480,14 +417,14 @@ export default function GravityView({ onSelectElement, onDeselect, onReset, sele
           selector: 'node.gv-selected',
           style: {
             'border-width': '4px',
-            'border-color': '#f39c12',
+            'border-color': CHART_COLOURS.selected,
             'opacity': 1,
             'z-index': 500,
             'font-size': '13px',
             'font-weight': 'bold',
             'min-zoomed-font-size': '8px',
-            'color': '#1a1a1a',
-            'text-background-color': 'white',
+            'color': CHART_COLOURS.nodeText,
+            'text-background-color': CHART_COLOURS.nodeTextBackground,
             'text-background-opacity': 0.95,
             'text-background-padding': '4px',
             'text-background-shape': 'roundrectangle',
@@ -499,8 +436,8 @@ export default function GravityView({ onSelectElement, onDeselect, onReset, sele
           selector: 'edge',
           style: {
             'width': '1px',
-            'line-color': darkMode ? '#555' : '#aaa',
-            'target-arrow-color': darkMode ? '#555' : '#aaa',
+            'line-color': chartTheme(darkMode).edge,
+            'target-arrow-color': chartTheme(darkMode).edge,
             'target-arrow-shape': 'triangle',
             'curve-style': 'bezier',
             'opacity': 0.3,
@@ -587,16 +524,19 @@ export default function GravityView({ onSelectElement, onDeselect, onReset, sele
 
   // Update edge colour when dark mode toggles
   useEffect(() => {
+    const changed = darkModeRef.current !== darkMode
+    darkModeRef.current = darkMode
     const cy = cyRef.current
     if (!cy) return
     cy.style()
       .selector('edge')
       .style({
-        'line-color': darkMode ? '#555' : '#aaa',
-        'target-arrow-color': darkMode ? '#555' : '#aaa',
+        'line-color': chartTheme(darkMode).edge,
+        'target-arrow-color': chartTheme(darkMode).edge,
       })
       .update()
-  }, [darkMode])
+    if (changed) restoreHighlight(cy) // recolour the lines that are highlighted now
+  }, [darkMode, restoreHighlight])
 
   useEffect(() => { isMobileRef.current = isMobile }, [isMobile])
 
@@ -705,18 +645,18 @@ export default function GravityView({ onSelectElement, onDeselect, onReset, sele
 
   return (
     <div
-      className={`gravity-view-wrapper${darkMode ? ' gravity-view-dark' : ' gravity-view-light'}`}
+      className="chart-view"
       onMouseMove={handleMouseMove}
     >
-      <div ref={containerRef} className="gravity-view-canvas" />
-      <div className="gravity-view-buttons">
-        <button className="gravity-view-btn" onClick={handleRandom} title="Random element" aria-label="Random element" style={{ fontSize: '18px', lineHeight: 1 }}>⚄</button>
-        <button className="gravity-view-btn" onClick={handleReCentre} title="Re-centre" aria-label="Re-centre">↺</button>
+      <div ref={containerRef} className="chart-canvas" />
+      <div className="chart-buttons">
+        <button className="chart-btn chart-btn-icon" onClick={handleRandom} title="Random element" aria-label="Random element">⚄</button>
+        <button className="chart-btn chart-btn-icon" onClick={handleReCentre} title="Re-centre" aria-label="Re-centre">↺</button>
       </div>
-      <div className="gravity-view-hint">{isMobile ? 'Tap to preview · Drag to move · Pinch to zoom' : 'Hover to explore · Click to select · Scroll to zoom'}</div>
+      <div className="chart-hint">{isMobile ? 'Tap to preview · Drag to move · Pinch to zoom' : 'Hover to explore · Click to select · Scroll to zoom'}</div>
       <div
         ref={tooltipRef}
-        className={`gravity-view-tooltip${darkMode ? ' gravity-view-tooltip-dark' : ''}`}
+        className="tooltip tooltip-cursor"
         style={{ display: 'none' }}
       />
     </div>

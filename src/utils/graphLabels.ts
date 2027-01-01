@@ -1,4 +1,5 @@
 import type cytoscape from 'cytoscape'
+import { chartTheme } from './colors'
 
 // Chart labels are drawn on a canvas above Cytoscape rather than as node labels, so they
 // stay a readable size at any zoom and can be skipped where they would overlap.
@@ -42,6 +43,7 @@ export function drawGraphLabels(
 ) {
   const ctx = canvas.getContext('2d')
   if (!ctx) return
+  const theme = chartTheme(darkMode)
   const width = canvas.clientWidth
   const height = canvas.clientHeight
   const dpr = window.devicePixelRatio || 1
@@ -93,7 +95,7 @@ export function drawGraphLabels(
 
       // Tie the label back to its node when it had to be moved away from it
       if (row > 0) {
-        ctx.strokeStyle = darkMode ? '#8b949e' : '#777'
+        ctx.strokeStyle = theme.labelLeader
         ctx.lineWidth = 1
         ctx.beginPath()
         ctx.moveTo(p.x + ux * dir * (gap - 4), p.y + uy * dir * (gap - 4))
@@ -103,17 +105,17 @@ export function drawGraphLabels(
 
       ctx.textAlign = 'center'
       if (emphasis) {
-        ctx.fillStyle = darkMode ? 'rgba(22, 27, 34, 0.95)' : 'rgba(255, 255, 255, 0.95)'
+        ctx.fillStyle = theme.labelBox
         ctx.beginPath()
         ctx.rect(box.x1 - 2, box.y1 - 1, box.x2 - box.x1 + 4, box.y2 - box.y1 + 2)
         ctx.fill()
       }
       lines.forEach((line, i) => {
         const y = top + lineHeight * (i + 0.5)
-        ctx.strokeStyle = darkMode ? '#0d1117' : '#ffffff'
+        ctx.strokeStyle = theme.labelOutline
         ctx.lineWidth = 3
         if (!emphasis) ctx.strokeText(line, cx, y)
-        ctx.fillStyle = darkMode ? '#e6edf3' : '#1a1a1a'
+        ctx.fillStyle = theme.label
         ctx.fillText(line, cx, y)
       })
       break

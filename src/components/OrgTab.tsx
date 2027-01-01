@@ -12,11 +12,11 @@ interface TreeNode {
   depth: number
 }
 
-const GRADE_COLOURS: Record<string, string> = {
-  SCS4: '#922b21',
-  SCS3: '#1a5276',
-  SCS2: '#1e8449',
-  SCS1: '#7d6608',
+const GRADE_BADGES: Record<string, string> = {
+  SCS4: 'badge-red',
+  SCS3: 'badge-blue',
+  SCS2: 'badge-green',
+  SCS1: 'badge-amber',
 }
 
 const GRADE_LABELS: Record<string, string> = {
@@ -110,7 +110,6 @@ function OrgNode({ node, collapsed, onToggle, parentUnit }: NodeProps) {
   const { post, children } = node
   const isCollapsed = collapsed.has(post.ref)
   const showToggle = hasChildren(node)
-  const colour = GRADE_COLOURS[post.grade] ?? '#555'
   const nameRedacted = isRedacted(post.name)
   const titleRedacted = isRedacted(post.title)
   const showUnit = post.unit && post.unit !== parentUnit
@@ -133,8 +132,7 @@ function OrgNode({ node, collapsed, onToggle, parentUnit }: NodeProps) {
           )}
           {!showToggle && <span className="org-toggle-spacer" aria-hidden="true" />}
           <span
-            className="org-grade-badge"
-            style={{ '--grade-colour': colour } as React.CSSProperties}
+            className={`badge ${GRADE_BADGES[post.grade] ?? ''}`}
           >
             {GRADE_LABELS[post.grade] ?? post.grade}
           </span>
@@ -153,7 +151,7 @@ function OrgNode({ node, collapsed, onToggle, parentUnit }: NodeProps) {
         </div>
 
         {showToggle && (
-          <span className="org-child-count" aria-hidden="true">
+          <span className="count-badge org-child-count" aria-hidden="true">
             {children.length}
           </span>
         )}
@@ -201,9 +199,9 @@ export default function OrgTab({ orgProfile }: OrgTabProps) {
 
   return (
     <div className="org-tab">
-      <div className="org-controls">
-        <button className="org-control-btn" onClick={expandAll}>Expand all</button>
-        <button className="org-control-btn" onClick={collapseAll}>Collapse</button>
+      <div className="switch-row org-controls">
+        <button className="switch-button" onClick={expandAll}>Expand all</button>
+        <button className="switch-button" onClick={collapseAll}>Collapse</button>
       </div>
 
       <ul className="org-tree">
@@ -218,9 +216,9 @@ export default function OrgTab({ orgProfile }: OrgTabProps) {
         ))}
       </ul>
 
-      <div className="org-footer">
+      <div className="data-footer org-footer">
         {orgProfile.limitationFlag && (
-          <p className="org-limitation">{orgProfile.limitationFlag}</p>
+          <p>{orgProfile.limitationFlag}</p>
         )}
         <a
           href={orgProfile.sourceUrl}
@@ -230,7 +228,7 @@ export default function OrgTab({ orgProfile }: OrgTabProps) {
         >
           Senior organogram data ↗
         </a>
-        <span className="org-footer-date">
+        <span>
           As at {formatDate(orgProfile.asAt)}
         </span>
       </div>

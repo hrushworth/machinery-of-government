@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import cytoscape from 'cytoscape'
 import { govElements, getChildIds, GovElement } from '../data/elements'
-import { getElementColor } from '../utils/colors'
-import './OrgChart.css'
+import { CHART_COLOURS, chartTheme, elementNodeStyles, getElementColor, getElementStyle } from '../utils/colors'
 
 interface OrgChartProps {
   onSelectElement: (id: string, direct?: boolean) => void
@@ -19,6 +18,8 @@ export default function OrgChart({ onSelectElement, selectedElementId, previewed
   const visibleNodesRef = useRef<Set<string>>(new Set())
   const [refreshKey, setRefreshKey] = useState(0)
   const isMobileRef = useRef(isMobile)
+  const darkModeRef = useRef(darkMode)
+  useEffect(() => { darkModeRef.current = darkMode }, [darkMode])
   useEffect(() => { isMobileRef.current = isMobile }, [isMobile])
 
   const handleRandom = () => {
@@ -699,7 +700,7 @@ export default function OrgChart({ onSelectElement, selectedElementId, previewed
               'label': 'data(label)',
               'text-valign': 'center',
               'text-halign': 'center',
-              'color': '#333',
+              'color': CHART_COLOURS.nodeText,
               'font-size': 'mapData(size, 35, 110, 10px, 14px)',
               'font-weight': 'bold',
             'width': 'mapData(size, 35, 110, 35px, 110px)',
@@ -713,136 +714,13 @@ export default function OrgChart({ onSelectElement, selectedElementId, previewed
               'z-index': '1',
             } as any,
           },
-          // Official nodes
-          {
-            selector: 'node[category="official"]',
-            style: {
-              'shape': 'ellipse',
-              'border-color': '#c0392b',
-            },
-          },
-          {
-            selector: 'node[category="official"][subtype="prime-minister"]',
-            style: {
-              'shape': 'heptagon',
-              'border-color': '#5c0000',
-            },
-          },
-          {
-            selector: 'node[category="official"][subtype="cabinet-minister"]',
-            style: {
-              'shape': 'octagon',
-              'border-color': '#922b21',
-            },
-          },
-          {
-            selector: 'node[category="official"][subtype="junior-minister"]',
-            style: {
-              'shape': 'ellipse',
-              'border-color': '#cd6155',
-            },
-          },
-          {
-            selector: 'node[category="official"][subtype="civil-servant"]',
-            style: {
-              'shape': 'ellipse',
-              'border-color': '#2980b9',
-            },
-          },
-          {
-            selector: 'node[category="official"][subtype="independent"]',
-            style: {
-              'shape': 'ellipse',
-              'border-color': '#229954',
-            },
-          },
-          // Department nodes
-          {
-            selector: 'node[category="department"]',
-            style: {
-              'shape': 'rectangle',
-              'border-color': '#e74c3c',
-            },
-          },
-          {
-            selector: 'node[category="department"][subtype="non-ministerial"]',
-            style: {
-              'shape': 'rectangle',
-              'border-color': '#2980b9',
-            },
-          },
-          {
-            selector: 'node[category="department"][subtype="agency"]',
-            style: {
-              'shape': 'roundrectangle',
-              'corner-radius': '20px',
-              'border-color': '#7d3c98',
-            },
-          },
-          {
-            selector: 'node[category="department"][subtype="division-directorate"]',
-            style: {
-              'shape': 'roundrectangle',
-              'corner-radius': '20px',
-              'border-color': '#e74c3c',
-            },
-          },
-          // Body nodes
-          {
-            selector: 'node[category="body"]',
-            style: {
-              'shape': 'diamond',
-              'border-color': '#95a5a6',
-            },
-          },
-          {
-            selector: 'node[category="body"][subtype="executive-ndpb"]',
-            style: {
-              'shape': 'diamond',
-              'border-color': '#229954',
-            },
-          },
-          {
-            selector: 'node[category="body"][subtype="advisory-ndpb"]',
-            style: {
-              'shape': 'diamond',
-              'border-color': '#f1c40f',
-            },
-          },
-          {
-            selector: 'node[category="body"][subtype="public-corporation"]',
-            style: {
-              'shape': 'rhomboid',
-              'border-color': '#e67e22',
-            },
-          },
-          {
-            selector: 'node[category="body"][subtype="royal-charter-body"]',
-            style: {
-              'shape': 'rhomboid',
-              'border-color': '#8e44ad',
-            },
-          },
-          {
-            selector: 'node[category="body"][subtype="tribunal"]',
-            style: {
-              'shape': 'diamond',
-              'border-color': '#d35400',
-            },
-          },
-          {
-            selector: 'node[category="body"][subtype="other"]',
-            style: {
-              'shape': 'rhomboid',
-              'border-color': '#95a5a6',
-            },
-          },
+          ...elementNodeStyles(),
           // Group nodes
           {
             selector: 'node[category="group"]',
             style: {
               'shape': 'hexagon',
-              'border-color': '#922b21',
+              'border-color': getElementStyle('group', 'cabinet').border,
               'background-opacity': 0.1,
             },
           },
@@ -864,7 +742,7 @@ export default function OrgChart({ onSelectElement, selectedElementId, previewed
             selector: 'node.oc-previewed',
             style: {
               'border-width': '3px',
-              'border-color': '#2980b9',
+              'border-color': CHART_COLOURS.previewed,
               'z-index': 9,
             } as any,
           },
@@ -872,7 +750,7 @@ export default function OrgChart({ onSelectElement, selectedElementId, previewed
           {
             selector: 'node[isFocus = 1]',
             style: {
-              'color': '#ffffff',
+              'color': CHART_COLOURS.nodeTextBackground,
               'border-width': '4px',
               'z-index': 10,
             } as any,
@@ -889,15 +767,15 @@ export default function OrgChart({ onSelectElement, selectedElementId, previewed
           {
             selector: 'edge',
             style: {
-              'line-color': '#bdc3c7',
-              'target-arrow-color': '#95a5a6',
+              'line-color': CHART_COLOURS.focusEdge,
+              'target-arrow-color': CHART_COLOURS.focusEdgeArrow,
               'target-arrow-shape': 'triangle',
               'curve-style': 'bezier',
               'width': '2px',
               'opacity': 0.6,
               'label': 'data(label)',
               'font-size': '10px',
-              'text-background-color': '#ffffff',
+              'text-background-color': CHART_COLOURS.nodeTextBackground,
               'text-background-opacity': 0.8,
               'text-background-padding': '3px',
               'text-background-shape': 'roundrectangle',
@@ -1028,7 +906,7 @@ export default function OrgChart({ onSelectElement, selectedElementId, previewed
           }
           collectEdges(hoveredId, focusAncestors)
           boldEdges.forEach(eid => cy.getElementById(eid).style({
-            'line-color': '#111', 'target-arrow-color': '#111', 'width': '4px', 'opacity': 1, 'z-index': 500,
+            'line-color': chartTheme(darkModeRef.current).highlightedEdge, 'target-arrow-color': chartTheme(darkModeRef.current).highlightedEdge, 'width': '4px', 'opacity': 1, 'z-index': 500,
           }))
           return
         }
@@ -1106,8 +984,8 @@ export default function OrgChart({ onSelectElement, selectedElementId, previewed
         // Highlight path and ancestor chain edges
         ancestorEdgeIds.forEach(eid => {
           cy.getElementById(eid).style({
-            'line-color': '#111',
-            'target-arrow-color': '#111',
+            'line-color': chartTheme(darkModeRef.current).highlightedEdge,
+            'target-arrow-color': chartTheme(darkModeRef.current).highlightedEdge,
             'width': '4px',
             'opacity': 1,
             'z-index': 500,
@@ -1179,16 +1057,12 @@ export default function OrgChart({ onSelectElement, selectedElementId, previewed
     prevPreviewedIdRef.current = previewedElementId
   }, [previewedElementId, selectedElementId, refreshKey])
 
-  // Node labels are drawn inside coloured shapes that don't change with dark mode,
-  // so keep them dark (#333) in both modes for legibility.
-  // (Dark mode only affects the canvas background and legend chrome via CSS.)
-
   return (
-    <div className={`org-chart-wrapper${darkMode ? ' org-chart-dark' : ''}`}>
-      <div ref={containerRef} className="org-chart" />
-      <div className="org-chart-buttons">
-        <button className="org-chart-btn" onClick={handleRandom} title="Random element" aria-label="Random element" style={{ fontSize: '18px', lineHeight: 1 }}>⚄</button>
-        <button className="org-chart-btn" onClick={handleRefresh} title="Reset layout" aria-label="Reset layout">↺</button>
+    <div className="chart-view">
+      <div ref={containerRef} className="chart-canvas" />
+      <div className="chart-buttons">
+        <button className="chart-btn chart-btn-icon" onClick={handleRandom} title="Random element" aria-label="Random element">⚄</button>
+        <button className="chart-btn chart-btn-icon" onClick={handleRefresh} title="Reset layout" aria-label="Reset layout">↺</button>
       </div>
     </div>
   )

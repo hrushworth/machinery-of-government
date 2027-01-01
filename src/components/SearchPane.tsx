@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useMemo } from 'react'
 import { govElements, tagDefinitions } from '../data/elements'
 import { getElementColor } from '../utils/colors'
+import ElementShape from './ElementShape'
 import { searchElements } from '../utils/search'
 import './SearchPane.css'
 
@@ -10,62 +11,42 @@ interface SearchPaneProps {
   onResultsChange?: (ids: string[] | null) => void  // null = nothing searched for
 }
 
-// ── Tiny shape swatch (mirrors CategoriesPane) ────────────────────────────────
-function ShapeSwatch({ shape, color }: { shape: string; color: string }) {
-  const style = { backgroundColor: color, borderColor: color }
-  if (shape === 'diamond') {
-    return (
-      <span className="cat-shape-swatch cat-shape-diamond" aria-hidden="true">
-        <span className="cat-shape-diamond-inner" style={style} />
-      </span>
-    )
-  }
-  if (shape === 'parallelogram') {
-    return (
-      <span className="cat-shape-swatch cat-shape-diamond" aria-hidden="true">
-        <span className="cat-shape-parallelogram-inner" style={style} />
-      </span>
-    )
-  }
-  return <span className={`cat-shape-swatch cat-shape-${shape}`} style={style} aria-hidden="true" />
-}
-
 // ── Subtype filter data ───────────────────────────────────────────────────────
 const subtypeGroups = [
   {
     heading: 'Officials',
     items: [
-      { category: 'official', subtype: 'prime-minister',   emoji: '👑', label: 'Prime Minister',      shape: 'heptagon' },
-      { category: 'official', subtype: 'cabinet-minister', emoji: '🌟', label: 'Cabinet Minister',    shape: 'octagon' },
-      { category: 'official', subtype: 'junior-minister',  emoji: '👤', label: 'Junior Minister',     shape: 'circle' },
-      { category: 'official', subtype: 'civil-servant',    emoji: '👤', label: 'Civil Servant',       shape: 'circle' },
-      { category: 'official', subtype: 'independent',      emoji: '👤', label: 'Independent Official', shape: 'circle' },
+      { category: 'official', subtype: 'prime-minister',   emoji: '👑', label: 'Prime Minister' },
+      { category: 'official', subtype: 'cabinet-minister', emoji: '🌟', label: 'Cabinet Minister' },
+      { category: 'official', subtype: 'junior-minister',  emoji: '👤', label: 'Junior Minister' },
+      { category: 'official', subtype: 'civil-servant',    emoji: '👤', label: 'Civil Servant' },
+      { category: 'official', subtype: 'independent',      emoji: '👤', label: 'Independent Official' },
     ],
   },
   {
     heading: 'Departments',
     items: [
-      { category: 'department', subtype: 'ministerial',          emoji: '🏛️', label: 'Ministerial Dept',     shape: 'square' },
-      { category: 'department', subtype: 'non-ministerial',      emoji: '🏛️', label: 'Non-Ministerial Dept', shape: 'square' },
-      { category: 'department', subtype: 'agency',               emoji: '⚙️', label: 'Executive Agency',     shape: 'rounded-square' },
-      { category: 'department', subtype: 'division-directorate', emoji: '⚙️', label: 'Division / Directorate', shape: 'rounded-square' },
+      { category: 'department', subtype: 'ministerial',          emoji: '🏛️', label: 'Ministerial Dept' },
+      { category: 'department', subtype: 'non-ministerial',      emoji: '🏛️', label: 'Non-Ministerial Dept' },
+      { category: 'department', subtype: 'agency',               emoji: '⚙️', label: 'Executive Agency' },
+      { category: 'department', subtype: 'division-directorate', emoji: '⚙️', label: 'Division / Directorate' },
     ],
   },
   {
     heading: 'Public Bodies',
     items: [
-      { category: 'body', subtype: 'executive-ndpb',     emoji: '📋', label: 'Executive NDPB',    shape: 'diamond' },
-      { category: 'body', subtype: 'advisory-ndpb',      emoji: '💡', label: 'Advisory NDPB',     shape: 'diamond' },
-      { category: 'body', subtype: 'tribunal',           emoji: '⚖️', label: 'Tribunal',           shape: 'diamond' },
-      { category: 'body', subtype: 'public-corporation', emoji: '🏢', label: 'Public Corporation', shape: 'parallelogram' },
-      { category: 'body', subtype: 'royal-charter-body', emoji: '📜', label: 'Royal Charter Body', shape: 'parallelogram' },
-      { category: 'body', subtype: 'other',              emoji: '🔗', label: 'Other Body',          shape: 'parallelogram' },
+      { category: 'body', subtype: 'executive-ndpb',     emoji: '📋', label: 'Executive NDPB' },
+      { category: 'body', subtype: 'advisory-ndpb',      emoji: '💡', label: 'Advisory NDPB' },
+      { category: 'body', subtype: 'tribunal',           emoji: '⚖️', label: 'Tribunal' },
+      { category: 'body', subtype: 'public-corporation', emoji: '🏢', label: 'Public Corporation' },
+      { category: 'body', subtype: 'royal-charter-body', emoji: '📜', label: 'Royal Charter Body' },
+      { category: 'body', subtype: 'other',              emoji: '🔗', label: 'Other Body' },
     ],
   },
   {
     heading: 'Groups',
     items: [
-      { category: 'group', subtype: 'cabinet', emoji: '⭐', label: 'Cabinet', shape: 'square' },
+      { category: 'group', subtype: 'cabinet', emoji: '⭐', label: 'Cabinet' },
     ],
   },
 ]
@@ -167,15 +148,15 @@ export default function SearchPane({ onSelectElement, onClose, onResultsChange }
         {/* ── Category filter ─────────────────────────────────────────────── */}
         <div className="search-filter-section">
           <button
-            className={`search-filter-header${activeSubtypes.size > 0 ? ' search-filter-header-active' : ''}`}
+            className={`section-label search-filter-header${activeSubtypes.size > 0 ? ' search-filter-header-active' : ''}`}
             onClick={() => setCategoryOpen(p => !p)}
             aria-expanded={categoryOpen}
           >
             <span>Category</span>
             {activeSubtypes.size > 0 && (
               <>
-                <span className="filter-active-badge">{activeSubtypes.size}</span>
-                <button className="tag-clear-btn" onClick={e => { e.stopPropagation(); setActiveSubtypes(new Set()) }}>
+                <span className="count-badge">{activeSubtypes.size}</span>
+                <button className="link-button search-clear" onClick={e => { e.stopPropagation(); setActiveSubtypes(new Set()) }}>
                   Clear
                 </button>
               </>
@@ -187,8 +168,8 @@ export default function SearchPane({ onSelectElement, onClose, onResultsChange }
             <div className="search-filter-content">
               {subtypeGroups.map(group => (
                 <div key={group.heading} className="filter-subtype-group">
-                  <div className="filter-subtype-group-heading">{group.heading}</div>
-                  <div className="filter-subtype-pill-row">
+                  <div className="section-label">{group.heading}</div>
+                  <div className="filter-pill-row">
                     {group.items.map(item => {
                       const key = `${item.category}/${item.subtype}`
                       const active = activeSubtypes.has(key)
@@ -196,11 +177,12 @@ export default function SearchPane({ onSelectElement, onClose, onResultsChange }
                       return (
                         <button
                           key={key}
-                          className={`filter-subtype-pill${active ? ' active' : ''}`}
+                          className={`pill${active ? ' pill-active' : ''}`}
                           style={{ '--pill-colour': color } as React.CSSProperties}
                           onClick={() => toggleSubtype(key)}
+                          aria-pressed={active}
                         >
-                          <ShapeSwatch shape={item.shape} color={active ? '#fff' : color} />
+                          <ElementShape category={item.category} subtype={item.subtype} colour={active ? 'var(--button-text)' : undefined} />
                           <span>{item.emoji} {item.label}</span>
                         </button>
                       )
@@ -215,15 +197,15 @@ export default function SearchPane({ onSelectElement, onClose, onResultsChange }
         {/* ── Type Tags filter ─────────────────────────────────────────────── */}
         <div className="search-filter-section">
           <button
-            className={`search-filter-header${activeTagIds.size > 0 && typeTags.some(t => activeTagIds.has(t.id)) ? ' search-filter-header-active' : ''}`}
+            className={`section-label search-filter-header${activeTagIds.size > 0 && typeTags.some(t => activeTagIds.has(t.id)) ? ' search-filter-header-active' : ''}`}
             onClick={() => setTypeTagsOpen(p => !p)}
             aria-expanded={typeTagsOpen}
           >
             <span>Type Tags</span>
             {typeTags.filter(t => activeTagIds.has(t.id)).length > 0 && (
               <>
-                <span className="filter-active-badge">{typeTags.filter(t => activeTagIds.has(t.id)).length}</span>
-                <button className="tag-clear-btn" onClick={e => {
+                <span className="count-badge">{typeTags.filter(t => activeTagIds.has(t.id)).length}</span>
+                <button className="link-button search-clear" onClick={e => {
                   e.stopPropagation()
                   setActiveTagIds(prev => {
                     const n = new Set(prev)
@@ -238,20 +220,21 @@ export default function SearchPane({ onSelectElement, onClose, onResultsChange }
 
           {typeTagsOpen && (
             <div className="search-filter-content">
-              <div className="tag-pill-row">
+              <div className="filter-pill-row">
                 {typeTags.filter(tag => allElements.some(el => el.tags?.includes(tag.id))).map(tag => {
                   const count = allElements.filter(el => el.tags?.includes(tag.id)).length
                   const active = activeTagIds.has(tag.id)
                   return (
                     <button
                       key={tag.id}
-                      className={`tag-pill tag-pill-type${active ? ' tag-pill-active' : ''}`}
-                      style={{ '--tag-colour': tag.colour } as React.CSSProperties}
+                      className={`pill pill-filled${active ? ' pill-active' : ''}`}
+                      style={{ '--pill-colour': tag.colour } as React.CSSProperties}
                       onClick={() => toggleTag(tag.id)}
+                      aria-pressed={active}
                       title={`${count} element${count !== 1 ? 's' : ''}`}
                     >
                       {tag.label}
-                      <span className="tag-pill-count">{count}</span>
+                      <span>{count}</span>
                     </button>
                   )
                 })}
@@ -263,15 +246,15 @@ export default function SearchPane({ onSelectElement, onClose, onResultsChange }
         {/* ── Sector Tags filter ───────────────────────────────────────────── */}
         <div className="search-filter-section">
           <button
-            className={`search-filter-header${sectorTags.some(t => activeTagIds.has(t.id)) ? ' search-filter-header-active' : ''}`}
+            className={`section-label search-filter-header${sectorTags.some(t => activeTagIds.has(t.id)) ? ' search-filter-header-active' : ''}`}
             onClick={() => setSectorTagsOpen(p => !p)}
             aria-expanded={sectorTagsOpen}
           >
             <span>Sector Tags</span>
             {sectorTags.filter(t => activeTagIds.has(t.id)).length > 0 && (
               <>
-                <span className="filter-active-badge">{sectorTags.filter(t => activeTagIds.has(t.id)).length}</span>
-                <button className="tag-clear-btn" onClick={e => {
+                <span className="count-badge">{sectorTags.filter(t => activeTagIds.has(t.id)).length}</span>
+                <button className="link-button search-clear" onClick={e => {
                   e.stopPropagation()
                   setActiveTagIds(prev => {
                     const n = new Set(prev)
@@ -286,20 +269,21 @@ export default function SearchPane({ onSelectElement, onClose, onResultsChange }
 
           {sectorTagsOpen && (
             <div className="search-filter-content">
-              <div className="tag-pill-row">
+              <div className="filter-pill-row">
                 {sectorTags.filter(tag => allElements.some(el => el.tags?.includes(tag.id))).map(tag => {
                   const count = allElements.filter(el => el.tags?.includes(tag.id)).length
                   const active = activeTagIds.has(tag.id)
                   return (
                     <button
                       key={tag.id}
-                      className={`tag-pill${active ? ' tag-pill-active' : ''}`}
-                      style={{ '--tag-colour': tag.colour } as React.CSSProperties}
+                      className={`pill${active ? ' pill-active' : ''}`}
+                      style={{ '--pill-colour': tag.colour } as React.CSSProperties}
                       onClick={() => toggleTag(tag.id)}
+                      aria-pressed={active}
                       title={`${count} element${count !== 1 ? 's' : ''}`}
                     >
                       {tag.label}
-                      <span className="tag-pill-count">{count}</span>
+                      <span>{count}</span>
                     </button>
                   )
                 })}
@@ -311,12 +295,12 @@ export default function SearchPane({ onSelectElement, onClose, onResultsChange }
         {/* ── Results ──────────────────────────────────────────────────────── */}
         {matchedElements.length > 0 && (
           <div className="search-section">
-            <div className="search-section-label">
+            <div className="section-label search-section-label">
               Elements{hasActiveFilter
                 ? ` — ${matchedElements.length} result${matchedElements.length !== 1 ? 's' : ''}`
                 : ` (${matchedElements.length})`}
               {totalActiveFilters > 0 && (
-                <button className="tag-clear-btn" onClick={clearAll}>Clear all</button>
+                <button className="link-button search-clear" onClick={clearAll}>Clear all</button>
               )}
             </div>
             {matches.map(({ element: el, reason }) => {
@@ -324,17 +308,17 @@ export default function SearchPane({ onSelectElement, onClose, onResultsChange }
               return (
                 <div
                   key={el.id}
-                  className="search-result-item search-result-element"
+                  className="list-card search-result-item"
                   onClick={() => onSelectElement(el.id)}
                   role="button"
                   tabIndex={0}
                   onKeyDown={e => handleResultKeyDown(e, el.id)}
                   style={{ borderLeftColor: color }}
                 >
-                  <span className="search-result-text">
-                    <span className="search-result-name">{el.name}</span>
-                    {el.currentHolder && <span className="search-result-holder">{el.currentHolder}</span>}
-                    {reason && <span className="search-result-reason">{reason}</span>}
+                  <span>
+                    <span className="list-card-name">{el.name}</span>
+                    {el.currentHolder && <span className="list-card-note">{el.currentHolder}</span>}
+                    {reason && <span className="list-card-note">{reason}</span>}
                   </span>
                 </div>
               )

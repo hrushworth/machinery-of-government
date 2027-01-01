@@ -9,12 +9,13 @@ import SearchPane from './components/SearchPane'
 import InfoPane from './components/InfoPane'
 import CategoriesPane from './components/CategoriesPane'
 import { govElements } from './data/elements'
-import { getElementColor } from './utils/colors'
 import type { Jurisdiction } from './data/jurisdictions'
 import { elementMatchesJurisdiction, jurisdictionInfo } from './data/jurisdictions'
 import { buildUrlSearch, matchesTerritory, parseUrlState, type DetailTab, type ViewMode } from './utils/urlState'
 import JurisdictionFilter from './components/JurisdictionFilter'
 import PaneResizer from './components/PaneResizer'
+import ElementShape from './components/ElementShape'
+import Legend from './components/Legend'
 import './App.css'
 
 type PaneKey = 'category' | 'element' | 'search' | 'info' | 'categories'
@@ -25,69 +26,6 @@ const VIEW_OPTIONS: { mode: ViewMode; label: string; title: string }[] = [
   { mode: 'gravity', label: 'Gravity', title: 'Gravity view (experimental)' },
   { mode: 'focus', label: 'Focus', title: 'Focus view: the selected element and its relations' },
 ]
-
-// Body subtypes drawn as parallelograms everywhere; all other bodies are diamonds
-const PARALLELOGRAM_BODIES = ['public-corporation', 'royal-charter-body', 'other']
-
-function ParallelogramLegendShape({ fill, border }: { fill: string; border: string }) {
-  return <svg className="legend-shape" width="18" height="14" viewBox="0 0 18 14"><polygon points="3,13 18,13 15,1 0,1" fill={fill} stroke={border} strokeWidth="1.5"/></svg>
-}
-
-// Tiny SVG shape matching the Cytoscape node shape for each subtype
-function SubtypeShape({ category, subtype }: { category: string; subtype: string }) {
-  const color = getElementColor(category, subtype)
-  const size = 14
-  const c = size / 2  // 7
-
-  let shape: React.ReactNode
-
-  if (category === 'official' && subtype === 'prime-minister') {
-    // Heptagon
-    const r = c - 1
-    const pts = Array.from({ length: 7 }, (_, i) => {
-      const a = (Math.PI * (-0.5 + (2 * i) / 7))
-      return `${(c + r * Math.cos(a)).toFixed(2)},${(c + r * Math.sin(a)).toFixed(2)}`
-    }).join(' ')
-    shape = <polygon points={pts} fill={color} />
-  } else if (category === 'official' && subtype === 'cabinet-minister') {
-    // Octagon
-    const r = c - 1
-    const pts = Array.from({ length: 8 }, (_, i) => {
-      const a = (Math.PI * (-0.5 + (2 * i) / 8))
-      return `${(c + r * Math.cos(a)).toFixed(2)},${(c + r * Math.sin(a)).toFixed(2)}`
-    }).join(' ')
-    shape = <polygon points={pts} fill={color} />
-  } else if (category === 'department' && (subtype === 'ministerial' || subtype === 'non-ministerial')) {
-    // Rectangle
-    shape = <rect x="1" y="2.5" width={size - 2} height={size - 5} fill={color} />
-  } else if (category === 'department' && (subtype === 'agency' || subtype === 'division-directorate')) {
-    // Rounded rectangle
-    shape = <rect x="1" y="2.5" width={size - 2} height={size - 5} rx="3" fill={color} />
-  } else if (category === 'body' && PARALLELOGRAM_BODIES.includes(subtype)) {
-    // Parallelogram
-    shape = <polygon points={`3.5,${size - 2.5} ${size - 0.5},${size - 2.5} ${size - 3.5},2.5 0.5,2.5`} fill={color} />
-  } else if (category === 'body') {
-    // Diamond
-    shape = <polygon points={`${c},1 ${size - 1},${c} ${c},${size - 1} 1,${c}`} fill={color} />
-  } else if (category === 'group') {
-    // Pentagon
-    const r = c - 1
-    const pts = Array.from({ length: 5 }, (_, i) => {
-      const a = (Math.PI * (-0.5 + (2 * i) / 5))
-      return `${(c + r * Math.cos(a)).toFixed(2)},${(c + r * Math.sin(a)).toFixed(2)}`
-    }).join(' ')
-    shape = <polygon points={pts} fill={color} />
-  } else {
-    // Ellipse (default for officials)
-    shape = <ellipse cx={c} cy={c} rx={c - 1} ry={c - 1} fill={color} />
-  }
-
-  return (
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ flexShrink: 0 }}>
-      {shape}
-    </svg>
-  )
-}
 
 function App() {
   const [initial] = useState(() => parseUrlState(window.location.search))
@@ -431,7 +369,7 @@ function App() {
               {VIEW_OPTIONS.map(({ mode, label, title }) => (
                 <button
                   key={mode}
-                  className={`view-toggle-btn${viewMode === mode ? ' view-toggle-btn-active' : ''}`}
+                  className={`chart-btn${viewMode === mode ? ' chart-btn-active' : ''}`}
                   onClick={() => setViewMode(mode)}
                   title={title}
                   aria-pressed={viewMode === mode}
@@ -442,7 +380,7 @@ function App() {
             </div>
             {!isMobile && (
               <button
-                className={`view-toggle-btn${legendVisible ? ' view-toggle-btn-active' : ''}`}
+                className={`chart-btn${legendVisible ? ' chart-btn-active' : ''}`}
                 onClick={() => setLegendVisible(v => !v)}
                 title={legendVisible ? 'Hide legend' : 'Show legend'}
                 aria-label={legendVisible ? 'Hide legend' : 'Show legend'}
@@ -452,7 +390,7 @@ function App() {
             )}
             <div style={{ position: 'relative' }}>
               <button
-                className={`view-toggle-btn${jurisdictionFilter ? ' view-toggle-btn-active' : ''}`}
+                className={`chart-btn${jurisdictionFilter ? ' chart-btn-active' : ''}`}
                 onClick={() => setJurisdictionPanelOpen(o => !o)}
                 title={jurisdictionFilter ? `Jurisdiction: ${jurisdictionInfo[jurisdictionFilter].label}` : 'Filter by jurisdiction'}
                 aria-label="Filter by jurisdiction"
@@ -464,12 +402,11 @@ function App() {
                   active={jurisdictionFilter}
                   onChange={changeTerritory}
                   onClose={() => setJurisdictionPanelOpen(false)}
-                  darkMode={darkMode}
                 />
               )}
             </div>
             <button
-              className="view-toggle-btn"
+              className="chart-btn"
               onClick={() => setDarkOverride(!darkMode)}
               title={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
               aria-label={darkMode ? 'Light mode' : 'Dark mode'}
@@ -478,97 +415,10 @@ function App() {
             </button>
           </div>
           {!isMobile && legendVisible && (
-            <div className="legend">
-              <div className="legend-section legend-section-two-col">
-                <h4>Officials</h4>
-                {/* Col 1: ministerial hierarchy */}
-                <div className="legend-item" onClick={() => setSelectedCategory({ category: 'official', subtype: 'prime-minister' })} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setSelectedCategory({ category: 'official', subtype: 'prime-minister' })}>
-                  <div className="legend-shape heptagon"><div className="shape-inner" style={{ backgroundColor: '#5c0000' }}><div className="shape-inner" style={{ backgroundColor: '#c97070', transform: 'scale(0.78)' }}></div></div></div>
-                  <span>Prime Minister</span>
-                </div>
-                {/* Col 2 row 1 */}
-                <div className="legend-item" onClick={() => setSelectedCategory({ category: 'official', subtype: 'civil-servant' })} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setSelectedCategory({ category: 'official', subtype: 'civil-servant' })}>
-                  <div className="legend-shape circle" style={{ backgroundColor: '#a9d8f5', borderColor: '#2980b9' }}></div>
-                  <span>Civil Servant</span>
-                </div>
-                {/* Col 1 row 2 */}
-                <div className="legend-item" onClick={() => setSelectedCategory({ category: 'official', subtype: 'cabinet-minister' })} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setSelectedCategory({ category: 'official', subtype: 'cabinet-minister' })}>
-                  <div className="legend-shape octagon"><div className="shape-inner" style={{ backgroundColor: '#922b21' }}><div className="shape-inner" style={{ backgroundColor: '#e8a09a', transform: 'scale(0.78)' }}></div></div></div>
-                  <span>Cabinet Minister</span>
-                </div>
-                {/* Col 2 row 2 */}
-                <div className="legend-item" onClick={() => setSelectedCategory({ category: 'official', subtype: 'independent' })} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setSelectedCategory({ category: 'official', subtype: 'independent' })}>
-                  <div className="legend-shape circle" style={{ backgroundColor: '#a9d8ab', borderColor: '#229954' }}></div>
-                  <span>Independent Official</span>
-                </div>
-                {/* Col 1 row 3 */}
-                <div className="legend-item" onClick={() => setSelectedCategory({ category: 'official', subtype: 'junior-minister' })} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setSelectedCategory({ category: 'official', subtype: 'junior-minister' })}>
-                  <div className="legend-shape circle" style={{ backgroundColor: '#fadbd8', borderColor: '#cd6155' }}></div>
-                  <span>Junior Minister</span>
-                </div>
-              </div>
-
-              <div className="legend-section">
-                <h4>Departments</h4>
-                <div className="legend-item" onClick={() => setSelectedCategory({ category: 'department', subtype: 'ministerial' })} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setSelectedCategory({ category: 'department', subtype: 'ministerial' })}>
-                  <div className="legend-shape square" style={{ backgroundColor: '#f4a6a0', borderColor: '#e74c3c' }}></div>
-                  <span>Ministerial Dept</span>
-                </div>
-                <div className="legend-item" onClick={() => setSelectedCategory({ category: 'department', subtype: 'division-directorate' })} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setSelectedCategory({ category: 'department', subtype: 'division-directorate' })}>
-                  <div className="legend-shape rounded-square" style={{ backgroundColor: '#f4a6a0', borderColor: '#e74c3c' }}></div>
-                  <span>Division/Directorate</span>
-                </div>
-                <div className="legend-item" onClick={() => setSelectedCategory({ category: 'department', subtype: 'non-ministerial' })} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setSelectedCategory({ category: 'department', subtype: 'non-ministerial' })}>
-                  <div className="legend-shape square" style={{ backgroundColor: '#a9d8f5', borderColor: '#2980b9' }}></div>
-                  <span>Non-Ministerial</span>
-                </div>
-                <div className="legend-item" onClick={() => setSelectedCategory({ category: 'department', subtype: 'agency' })} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setSelectedCategory({ category: 'department', subtype: 'agency' })}>
-                  <div className="legend-shape rounded-square" style={{ backgroundColor: '#d7b8e8', borderColor: '#7d3c98' }}></div>
-                  <span>Executive Agency</span>
-                </div>
-              </div>
-
-              <div className="legend-section legend-section-two-col">
-                <h4>Public Bodies</h4>
-                {/* Row 1 */}
-                <div className="legend-item" onClick={() => setSelectedCategory({ category: 'body', subtype: 'executive-ndpb' })} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setSelectedCategory({ category: 'body', subtype: 'executive-ndpb' })}>
-                  <div className="legend-shape diamond"><div className="diamond-inner" style={{ backgroundColor: '#a9d8ab', borderColor: '#229954' }}></div></div>
-                  <span>Executive NDPB</span>
-                </div>
-                <div className="legend-item" onClick={() => setSelectedCategory({ category: 'body', subtype: 'public-corporation' })} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setSelectedCategory({ category: 'body', subtype: 'public-corporation' })}>
-                  <ParallelogramLegendShape fill="#fad7a0" border="#e67e22" />
-                  <span>Public Corporation</span>
-                </div>
-                {/* Row 2 */}
-                <div className="legend-item" onClick={() => setSelectedCategory({ category: 'body', subtype: 'advisory-ndpb' })} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setSelectedCategory({ category: 'body', subtype: 'advisory-ndpb' })}>
-                  <div className="legend-shape diamond"><div className="diamond-inner" style={{ backgroundColor: '#fef5d4', borderColor: '#f1c40f' }}></div></div>
-                  <span>Advisory NDPB</span>
-                </div>
-                <div className="legend-item" onClick={() => setSelectedCategory({ category: 'body', subtype: 'royal-charter-body' })} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setSelectedCategory({ category: 'body', subtype: 'royal-charter-body' })}>
-                  <ParallelogramLegendShape fill="#d7b8e8" border="#8e44ad" />
-                  <span>Royal Charter Body</span>
-                </div>
-                {/* Row 3 */}
-                <div className="legend-item" onClick={() => setSelectedCategory({ category: 'body', subtype: 'tribunal' })} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setSelectedCategory({ category: 'body', subtype: 'tribunal' })}>
-                  <div className="legend-shape diamond"><div className="diamond-inner" style={{ backgroundColor: '#f5cba7', borderColor: '#d35400' }}></div></div>
-                  <span>Tribunal</span>
-                </div>
-                <div className="legend-item" onClick={() => setSelectedCategory({ category: 'body', subtype: 'other' })} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setSelectedCategory({ category: 'body', subtype: 'other' })}>
-                  <ParallelogramLegendShape fill="#dae0e0" border="#7f8c8d" />
-                  <span>Other Body</span>
-                </div>
-              </div>
-
-              {viewMode === 'focus' && (
-                <div className="legend-section">
-                  <h4>Groups</h4>
-                  <div className="legend-item" onClick={() => setSelectedCategory({ category: 'group', subtype: 'cabinet' })} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setSelectedCategory({ category: 'group', subtype: 'cabinet' })}>
-                    <div className="legend-shape square" style={{ backgroundColor: '#e8a09a', borderColor: '#922b21' }}></div>
-                    <span>Cabinet</span>
-                  </div>
-                </div>
-              )}
-            </div>
+            <Legend
+              showGroups={viewMode === 'focus'}
+              onOpenCategory={(category, subtype) => setSelectedCategory({ category, subtype })}
+            />
           )}
         </div>
 
@@ -668,11 +518,11 @@ function App() {
         const subtitle = el.role ?? el.subtype.split('-').map((w: string) => w.toUpperCase() === 'NDPB' ? 'NDPB' : w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
         const isSelected = previewedElementId === selectedElementId
         return (
-          <div className={`mobile-selection-chip${darkMode ? ' mobile-selection-chip-dark' : ''}`}>
+          <div className="mobile-selection-chip">
             <div className="mobile-selection-chip-text">
               <span className="mobile-selection-chip-name">{el.name}</span>
               <span className="mobile-selection-chip-sub">
-                <SubtypeShape category={el.category} subtype={el.subtype} />
+                <ElementShape category={el.category} subtype={el.subtype} />
                 {subtitle}
               </span>
             </div>

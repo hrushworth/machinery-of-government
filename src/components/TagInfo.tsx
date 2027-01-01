@@ -57,7 +57,7 @@ export default function TagInfo({ tagId, onClose, onSelectElement }: TagInfoProp
   if (!tag) {
     return (
       <div className="category-info">
-        <div className="element-header">
+        <div className="element-header element-header-ruled">
           <h2>Tag not found</h2>
           <button className="close-button-header" onClick={onClose} aria-label="Close tag pane">✕</button>
         </div>
@@ -73,25 +73,25 @@ export default function TagInfo({ tagId, onClose, onSelectElement }: TagInfoProp
 
   return (
     <div className="category-info">
-      <div className="element-header">
+      <div className="element-header element-header-ruled">
         <div className="header-content">
           <div className="tag-info-badge-row">
             {tag.tagCategory === 'type' ? (
               <span
-                className="tag-info-badge"
-                style={{ '--tag-colour': tag.colour } as React.CSSProperties}
+                className="pill pill-filled tag-info-badge"
+                style={{ '--pill-colour': tag.colour } as React.CSSProperties}
               >
                 {tag.label}
               </span>
             ) : (
               <span
-                className="tag-info-badge tag-info-badge-sector"
-                style={{ '--tag-colour': tag.colour } as React.CSSProperties}
+                className="pill tag-info-badge"
+                style={{ '--pill-colour': tag.colour } as React.CSSProperties}
               >
                 {tag.label}
               </span>
             )}
-            <span className="tag-info-category-label">
+            <span className="list-card-note">
               {tag.tagCategory === 'type' ? 'Type tag' : 'Sector tag'}
             </span>
           </div>
@@ -107,7 +107,7 @@ export default function TagInfo({ tagId, onClose, onSelectElement }: TagInfoProp
 
       {elementsWithTag.length > 0 && (
         <div className="category-section">
-          <h3>{elementsWithTag.length} {elementsWithTag.length === 1 ? 'organisation' : 'organisations'}</h3>
+          <h3 className="section-label">{elementsWithTag.length} {elementsWithTag.length === 1 ? 'organisation' : 'organisations'}</h3>
           <ul className="category-elements-list">
             {elementsWithTag.map(el => {
               const profProfile = tagId === 'professional-regulator'
@@ -116,17 +116,17 @@ export default function TagInfo({ tagId, onClose, onSelectElement }: TagInfoProp
               return (
                 <li
                   key={el.id}
-                  className="category-element-item"
+                  className="list-card category-element-item"
                   onClick={() => onSelectElement(el.id)}
                   style={{ borderLeftColor: getElementColor(el.category, el.subtype) }}
                   role="button"
                   tabIndex={0}
                   onKeyDown={(e) => e.key === 'Enter' && onSelectElement(el.id)}
                 >
-                  <strong>{el.name}</strong>
-                  <p>{el.description}</p>
+                  <strong className="list-card-name">{el.name}</strong>
+                  <p className="list-card-note">{el.description}</p>
                   {profProfile && profProfile.professions.length > 0 && (
-                    <p className="tag-item-professions">
+                    <p className="list-card-note">
                       {profProfile.professions.map(p => p.name).join(' · ')}
                     </p>
                   )}

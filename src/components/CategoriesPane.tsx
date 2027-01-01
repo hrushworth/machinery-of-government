@@ -1,5 +1,6 @@
 import { govElements, tagDefinitions } from '../data/elements'
 import { getElementColor } from '../utils/colors'
+import ElementShape from './ElementShape'
 import './CategoriesPane.css'
 
 interface CategoriesPaneProps {
@@ -35,46 +36,6 @@ const sectionHeadings: Record<string, string> = {
   group: 'Groups',
 }
 
-// Maps category/subtype → chart shape name
-const subtypeShape: Record<string, string> = {
-  'official/prime-minister':       'heptagon',
-  'official/cabinet-minister':     'octagon',
-  'official/junior-minister':      'circle',
-  'official/civil-servant':        'circle',
-  'official/independent':          'circle',
-  'official/other':                'circle',
-  'department/ministerial':        'square',
-  'department/non-ministerial':    'square',
-  'department/agency':             'rounded-square',
-  'department/division-directorate': 'rounded-square',
-  'body/executive-ndpb':           'diamond',
-  'body/advisory-ndpb':            'diamond',
-  'body/tribunal':                 'diamond',
-  'body/public-corporation':       'parallelogram',
-  'body/royal-charter-body':       'parallelogram',
-  'body/other':                    'parallelogram',
-  'group/cabinet':                 'square',
-}
-
-function ShapeSwatch({ shape, color }: { shape: string; color: string }) {
-  const style = { backgroundColor: color, borderColor: color }
-  if (shape === 'diamond') {
-    return (
-      <span className="cat-shape-swatch cat-shape-diamond" aria-hidden="true">
-        <span className="cat-shape-diamond-inner" style={style} />
-      </span>
-    )
-  }
-  if (shape === 'parallelogram') {
-    return (
-      <span className="cat-shape-swatch cat-shape-diamond" aria-hidden="true">
-        <span className="cat-shape-parallelogram-inner" style={style} />
-      </span>
-    )
-  }
-  return <span className={`cat-shape-swatch cat-shape-${shape}`} style={style} aria-hidden="true" />
-}
-
 export default function CategoriesPane({ onOpenCategory, onOpenTag, onClose, isMobile }: CategoriesPaneProps) {
   const allElements = Object.values(govElements)
   const allTags = Object.values(tagDefinitions)
@@ -105,26 +66,25 @@ export default function CategoriesPane({ onOpenCategory, onOpenTag, onClose, isM
           const items = categorySubtypes.filter(ct => ct.category === section)
           return (
             <div key={section} className="categories-section">
-              <h3 className="categories-section-heading">{sectionHeadings[section]}</h3>
+              <h3 className="section-label">{sectionHeadings[section]}</h3>
               {items.map(ct => {
                 const count = allElements.filter(
                   el => el.category === ct.category && el.subtype === ct.subtype
                 ).length
                 const color = getElementColor(ct.category, ct.subtype)
-                const shape = subtypeShape[`${ct.category}/${ct.subtype}`]
                 return (
                   <div
                     key={`${ct.category}-${ct.subtype}`}
-                    className="category-item"
+                    className="list-card"
                     onClick={() => onOpenCategory(ct.category, ct.subtype)}
                     role="button"
                     tabIndex={0}
                     onKeyDown={e => e.key === 'Enter' && onOpenCategory(ct.category, ct.subtype)}
                     style={{ borderLeftColor: color }}
                   >
-                    {isMobile && shape && <ShapeSwatch shape={shape} color={color} />}
-                    <span className="category-item-label">{ct.label}</span>
-                    {count > 0 && <span className="category-item-count">{count}</span>}
+                    {isMobile && <ElementShape category={ct.category} subtype={ct.subtype} />}
+                    <span className="list-card-name category-item-label">{ct.label}</span>
+                    {count > 0 && <span className="count-badge">{count}</span>}
                   </div>
                 )
               })}
@@ -133,44 +93,44 @@ export default function CategoriesPane({ onOpenCategory, onOpenTag, onClose, isM
         })}
 
         <div className="categories-section">
-          <h3 className="categories-section-heading">Type Tags</h3>
+          <h3 className="section-label">Type Tags</h3>
           {typeTags.map(tag => {
             const count = allElements.filter(el => el.tags?.includes(tag.id)).length
             if (count === 0) return null
             return (
               <div
                 key={tag.id}
-                className="tag-item"
+                className="list-card"
                 onClick={() => onOpenTag(tag.id)}
                 role="button"
                 tabIndex={0}
                 onKeyDown={e => e.key === 'Enter' && onOpenTag(tag.id)}
                 style={{ borderLeftColor: tag.colour }}
               >
-                <span className="category-item-label">{tag.label}</span>
-                <span className="category-item-count">{count}</span>
+                <span className="list-card-name category-item-label">{tag.label}</span>
+                <span className="count-badge">{count}</span>
               </div>
             )
           })}
         </div>
 
         <div className="categories-section">
-          <h3 className="categories-section-heading">Sector Tags</h3>
+          <h3 className="section-label">Sector Tags</h3>
           {sectorTags.map(tag => {
             const count = allElements.filter(el => el.tags?.includes(tag.id)).length
             if (count === 0) return null
             return (
               <div
                 key={tag.id}
-                className="tag-item"
+                className="list-card"
                 onClick={() => onOpenTag(tag.id)}
                 role="button"
                 tabIndex={0}
                 onKeyDown={e => e.key === 'Enter' && onOpenTag(tag.id)}
                 style={{ borderLeftColor: tag.colour }}
               >
-                <span className="category-item-label">{tag.label}</span>
-                <span className="category-item-count">{count}</span>
+                <span className="list-card-name category-item-label">{tag.label}</span>
+                <span className="count-badge">{count}</span>
               </div>
             )
           })}

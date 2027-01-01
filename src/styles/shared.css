@@ -1,0 +1,507 @@
+/* ── Shared pieces ────────────────────────────────────────────────────────────
+   Building blocks used by more than one pane or chart. Component CSS files hold
+   only what is particular to that component. Colours and sizes come from tokens.css. */
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* One focus ring for every control; :where keeps it easy to override */
+:where(button, a, input, summary, [role="button"], [tabindex="0"]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ── Pane header ─────────────────────────────────────────────────────────── */
+.element-header {
+  margin-bottom: 1rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+/* With a line beneath, for panes that go straight into their content */
+.element-header-ruled {
+  flex-shrink: 0;
+  margin-bottom: 1.25rem;
+  padding-bottom: 1rem;
+  border-bottom: 2px solid var(--border);
+}
+
+.element-header h2 {
+  font-size: var(--font-xl);
+  color: var(--text);
+  margin-bottom: 0.5rem;
+  line-height: 1.3;
+}
+
+.element-header-ruled h2 {
+  margin-bottom: 0;
+}
+
+/* Focus lands on the heading after opening a related element; it isn't a control */
+.element-header h2:focus {
+  outline: none;
+}
+
+.header-content {
+  flex: 1;
+}
+
+.close-button-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  padding: 4px 8px;
+  border: none;
+  background: none;
+  font-size: var(--font-xl);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color var(--speed);
+}
+
+.close-button-header:hover {
+  color: var(--text);
+}
+
+/* ── Section label: small capitals above a group ─────────────────────────── */
+.section-label {
+  font-size: var(--font-xs);
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+/* ── List card: one element, category or search result. Set border-left-color inline. ── */
+.list-card {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: var(--item-padding-y) 0.75rem;
+  border: none;
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--surface-card);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--speed), transform var(--speed);
+}
+
+.list-card:hover {
+  background: var(--surface-hover);
+  transform: translateX(2px);
+}
+
+.list-card-name {
+  display: block;
+  min-width: 0;
+  font-size: var(--font-base);
+  font-weight: 500;
+  color: var(--text);
+  word-break: break-word;
+}
+
+.list-card-note {
+  display: block;
+  font-size: var(--font-sm);
+  color: var(--text-muted);
+  word-break: break-word;
+}
+
+/* ── Count badge ─────────────────────────────────────────────────────────── */
+.count-badge {
+  flex-shrink: 0;
+  max-width: 100%;
+  padding: 0.05rem 0.45rem;
+  border-radius: var(--radius-pill);
+  background: var(--surface-control);
+  color: var(--text-muted);
+  font-size: var(--font-2xs);
+  font-weight: 700;
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Pills: set --pill-colour inline, plus .pill-filled or .pill-active to fill ── */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.25rem 0.6rem;
+  border: 1.5px solid var(--pill-colour);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: color-mix(in srgb, var(--pill-colour) var(--tint-strength), var(--tint-towards));
+  font-size: var(--font-xs);
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background var(--speed), color var(--speed);
+}
+
+.pill:hover {
+  background: color-mix(in srgb, var(--pill-colour) 15%, transparent);
+}
+
+.pill-filled,
+.pill-active {
+  border-color: transparent;
+  background: oklch(from var(--pill-colour) min(l, var(--fill-lightness)) c h);
+  color: var(--button-text);
+}
+
+.pill-filled:hover,
+.pill-active:hover {
+  background: oklch(from var(--pill-colour) calc(min(l, var(--fill-lightness)) - 0.08) c h);
+}
+
+.pill-active {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
+}
+
+/* ── Badges ──────────────────────────────────────────────────────────────── */
+.badge {
+  flex-shrink: 0;
+  padding: 0.1rem 0.45rem;
+  border-radius: var(--radius-sm);
+  font-size: var(--font-2xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.badge-purple { background: var(--badge-purple-bg); color: var(--badge-purple); }
+.badge-blue   { background: var(--badge-blue-bg);   color: var(--badge-blue); }
+.badge-green  { background: var(--badge-green-bg);  color: var(--badge-green); }
+.badge-amber  { background: var(--badge-amber-bg);  color: var(--badge-amber); }
+.badge-red    { background: var(--badge-red-bg);    color: var(--badge-red); }
+
+/* ── Buttons ─────────────────────────────────────────────────────────────── */
+
+/* Link styled as a button, to an outside source */
+.external-link {
+  display: inline-block;
+  align-self: flex-start;
+  padding: 0.75rem 1.2rem;
+  border-radius: var(--radius-sm);
+  background: var(--link-button-background);
+  color: var(--button-text);
+  font-size: var(--font-base);
+  font-weight: 500;
+  text-decoration: none;
+  transition: transform var(--speed);
+}
+
+.external-link:hover {
+  background: var(--link-button-background-hover);
+  transform: translateX(2px);
+}
+
+/* Button that reads as plain text, e.g. an organisation's name in a table */
+.link-button {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.link-button:hover {
+  text-decoration: underline;
+}
+
+/* Row of equal buttons that switch what a tab shows */
+.switch-row {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.switch-button {
+  flex: 1;
+  padding: 0.4rem 0.5rem;
+  border: 1.5px solid var(--border-control);
+  border-radius: var(--radius-md);
+  background: var(--surface-control);
+  color: var(--text-muted);
+  font-size: var(--font-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--speed), color var(--speed), border-color var(--speed);
+}
+
+.switch-button:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.switch-button-active {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+/* ── Charts: Radial, Gravity and Focus share one frame ───────────────────── */
+.chart-view {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--chart-background);
+}
+
+.chart-canvas {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  cursor: grab;
+}
+
+.chart-canvas:active {
+  cursor: grabbing;
+}
+
+.chart-buttons {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  z-index: 10;
+  display: flex;
+  gap: 0.35rem;
+}
+
+/* Every button that floats over a chart */
+.chart-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 0.6rem;
+  border: 1.5px solid var(--border-control);
+  border-radius: var(--radius-md);
+  background: var(--surface-overlay);
+  color: var(--text-body);
+  font-size: var(--font-xs);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--speed), color var(--speed), border-color var(--speed);
+}
+
+.chart-btn:hover {
+  border-color: var(--accent);
+  background: var(--surface);
+  color: var(--accent);
+}
+
+.chart-btn-icon {
+  padding: 0;
+  font-size: 1.1rem;
+}
+
+.chart-btn-active,
+.chart-btn-active:hover {
+  border-color: var(--button);
+  background: var(--button);
+  color: var(--button-text);
+}
+
+.chart-btn-active:hover {
+  background: var(--button-hover);
+}
+
+.chart-hint {
+  position: absolute;
+  bottom: 0.75rem;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: var(--font-xs);
+  color: var(--text-muted);
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* ── Tooltips ────────────────────────────────────────────────────────────── */
+.tooltip {
+  padding: 0.4rem 0.7rem;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-md);
+  background: var(--surface-overlay);
+  color: var(--text);
+  font-size: var(--font-sm);
+  font-weight: 500;
+  line-height: 1.3;
+  box-shadow: var(--shadow-sm);
+}
+
+.tooltip-label {
+  margin-bottom: 0.2rem;
+  color: var(--text-body);
+}
+
+.tooltip-value {
+  font-size: var(--font-base);
+  font-weight: 700;
+}
+
+/* Name of the chart node under the pointer */
+.tooltip-cursor {
+  position: fixed;
+  z-index: 9999;
+  max-width: 220px;
+  pointer-events: none;
+}
+
+/* ── Budget and Staff tabs ───────────────────────────────────────────────── */
+.data-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.data-summary {
+  padding: 1rem;
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-lg);
+  background: var(--info-bg);
+}
+
+.data-summary .section-label {
+  margin-bottom: 0.5rem;
+}
+
+.data-section {
+  padding: 0.85rem 0.5rem 0.5rem;
+  border-radius: var(--radius-md);
+  background: var(--surface-card);
+}
+
+.data-section > .section-label {
+  padding-left: 0.35rem;
+}
+
+.data-table {
+  width: 100%;
+  margin: 0.5rem 0 0.35rem;
+  border-collapse: collapse;
+  font-size: var(--font-sm);
+}
+
+.data-table tr {
+  border-top: 1px solid var(--border);
+}
+
+.data-table tr:first-child {
+  border-top: none;
+}
+
+.data-table td {
+  padding: 0.3rem 0;
+}
+
+.data-table .data-table-swatch {
+  width: 16px;
+  padding-right: 0.4rem;
+  vertical-align: middle;
+}
+
+.data-table-swatch > span {
+  display: block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.data-table .data-table-label {
+  width: 100%;
+  padding-right: 0.5rem;
+  color: var(--text-body);
+  word-break: break-word;
+}
+
+.data-table .data-table-amount {
+  padding-left: 0.5rem;
+  color: var(--text);
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.data-table .data-table-percent {
+  padding-left: 0.5rem;
+  color: var(--text-muted);
+  font-size: var(--font-xs);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.data-row-clickable {
+  cursor: pointer;
+  transition: background var(--speed);
+}
+
+.data-row-clickable:hover {
+  background: var(--surface-hover);
+}
+
+/* Source, notes and licence at the foot of a tab */
+.data-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  font-size: var(--font-xs);
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.data-footer p a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.data-footer p a:hover {
+  color: var(--text);
+}
+
+/* ── Touch screens ───────────────────────────────────────────────────────── */
+@media (max-width: 768px) and (pointer: coarse) {
+  .close-button-header {
+    width: 44px;
+    height: 44px;
+    font-size: var(--font-lg);
+  }
+
+  .element-header h2 {
+    font-size: var(--font-lg);
+  }
+
+  .chart-btn:not(.chart-btn-icon) {
+    padding: 0 0.5rem; /* keeps the whole toolbar on one row at 390px */
+  }
+}

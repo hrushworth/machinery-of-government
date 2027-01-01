@@ -7,7 +7,6 @@ interface JurisdictionFilterProps {
   active: Jurisdiction | null
   onChange: (j: Jurisdiction | null) => void
   onClose: () => void
-  darkMode?: boolean
 }
 
 // Grouped display order
@@ -16,7 +15,7 @@ const GROUPS: { label: string; items: Jurisdiction[] }[] = [
   { label: 'Territories', items: ['crown-dependencies', 'overseas-territories'] },
 ]
 
-export default function JurisdictionFilter({ active, onChange, onClose, darkMode }: JurisdictionFilterProps) {
+export default function JurisdictionFilter({ active, onChange, onClose }: JurisdictionFilterProps) {
   const panelRef = useRef<HTMLDivElement>(null)
 
   // Close on outside click
@@ -35,14 +34,14 @@ export default function JurisdictionFilter({ active, onChange, onClose, darkMode
     <div className="jurisdiction-panel-backdrop" onClick={onClose} aria-hidden="true" />
     <div
       ref={panelRef}
-      className={`jurisdiction-panel${darkMode ? ' jurisdiction-panel-dark' : ''}`}
+      className="jurisdiction-panel"
       role="dialog"
       aria-label="Filter by jurisdiction"
     >
-      <div className="jurisdiction-panel-header">
+      <div className="section-label jurisdiction-panel-header">
         <span>Filter by Jurisdiction</span>
         {active && (
-          <button className="jurisdiction-clear" onClick={() => onChange(null)} aria-label="Clear filter">
+          <button className="link-button jurisdiction-clear" onClick={() => onChange(null)} aria-label="Clear filter">
             ✕ Clear
           </button>
         )}
@@ -59,7 +58,7 @@ export default function JurisdictionFilter({ active, onChange, onClose, darkMode
       </div>
       {GROUPS.map(group => (
         <div key={group.label} className="jurisdiction-group">
-          <div className="jurisdiction-group-label">{group.label}</div>
+          <div className="section-label">{group.label}</div>
           {group.items.map(j => {
             const info = jurisdictionInfo[j]
             const indent = (JURISDICTION_COVERS[j].length - 1) * 12

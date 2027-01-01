@@ -16,13 +16,13 @@
   left: 3px;
   width: 2px;
   background: transparent;
-  transition: background 0.15s;
+  transition: background var(--speed);
 }
 
 .pane-resize-handle:hover::after,
 .pane-resize-handle:focus-visible::after,
 .pane-resize-handle:active::after {
-  background: #2980b9;
+  background: var(--accent);
 }
 
 .pane-resize-handle:focus-visible {

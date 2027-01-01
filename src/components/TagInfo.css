@@ -5,33 +5,8 @@
   flex-wrap: wrap;
 }
 
+/* A label here, not a button */
 .tag-info-badge {
-  display: inline-block;
-  padding: 0.3rem 0.75rem;
-  border-radius: 12px;
-  font-size: 0.9rem;
-  font-weight: 600;
-  background: var(--tag-colour);
-  color: #fff;
-  opacity: 0.9;
-}
-
-.tag-info-badge-sector {
-  background: transparent;
-  border: 2px solid var(--tag-colour);
-  color: var(--tag-colour);
-  opacity: 1;
-}
-
-.tag-info-category-label {
-  font-size: 0.8rem;
-  color: #888;
-  font-style: italic;
-}
-
-.tag-item-professions {
-  margin: 3px 0 0;
-  color: #777;
-  font-size: 12px;
-  line-height: 1.5;
+  font-size: var(--font-md);
+  pointer-events: none;
 }

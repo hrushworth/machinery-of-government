@@ -7,7 +7,7 @@ interface InfoPaneProps {
 export default function InfoPane({ onClose }: InfoPaneProps) {
   return (
     <div className="info-pane">
-      <div className="info-pane-header">
+      <div className="element-header element-header-ruled">
         <h2>About this application</h2>
         <button className="close-button-header" onClick={onClose} aria-label="Close info panel">✕</button>
       </div>
@@ -19,7 +19,7 @@ export default function InfoPane({ onClose }: InfoPaneProps) {
       </p>
 
       <section className="info-section">
-        <h3>Views</h3>
+        <h3 className="section-label">Views</h3>
         <dl className="info-controls">
           <dt>Radial view</dt>
           <dd>The default view. Shows every element in the network simultaneously, arranged in concentric rings by constitutional distance from the Prime Minister. Hover any node to see its name in a tooltip beside the cursor. Click to select an element — it is highlighted with an amber border and its name is shown as a label. Click <strong>Focus</strong> in the chart toolbar to switch to focus view.</dd>
@@ -39,7 +39,7 @@ export default function InfoPane({ onClose }: InfoPaneProps) {
       </section>
 
       <section className="info-section">
-        <h3>How to navigate</h3>
+        <h3 className="section-label">How to navigate</h3>
         <dl className="info-controls">
           <dt>Select an element</dt>
           <dd>Click any node on the chart. On desktop, the element pane opens with details, relationships, and tabs for Powers, Budget, Staff, and Org. On mobile, the element's name and type appear in a bar at the bottom — tap <strong>Select</strong> to update the chart, then <strong>Details →</strong> to open the full pane.</dd>
@@ -77,7 +77,7 @@ export default function InfoPane({ onClose }: InfoPaneProps) {
       </section>
 
       <section className="info-section">
-        <h3>Element detail tabs</h3>
+        <h3 className="section-label">Element detail tabs</h3>
         <p>Only tabs with data for the selected element are shown.</p>
         <dl className="info-controls">
           <dt>Info</dt>
@@ -109,7 +109,7 @@ export default function InfoPane({ onClose }: InfoPaneProps) {
       </section>
 
       <section className="info-section">
-        <h3>Classification</h3>
+        <h3 className="section-label">Classification</h3>
         <p>Every element has a <strong>category</strong> and <strong>subtype</strong>:</p>
         <table className="info-table">
           <thead>
@@ -142,7 +142,7 @@ export default function InfoPane({ onClose }: InfoPaneProps) {
       </section>
 
       <section className="info-section">
-        <h3>Budget data</h3>
+        <h3 className="section-label">Budget data</h3>
         <p>
           Budget figures are drawn from HM Treasury's{' '}
           <a href="https://www.gov.uk/government/publications/oscar-publications" target="_blank" rel="noopener noreferrer">
@@ -164,7 +164,7 @@ export default function InfoPane({ onClose }: InfoPaneProps) {
       </section>
 
       <section className="info-section">
-        <h3>Data coverage</h3>
+        <h3 className="section-label">Data coverage</h3>
         <ul className="info-list">
           <li>All Cabinet ministers with current role holders</li>
           <li>All junior ministers across every department</li>
@@ -188,7 +188,7 @@ export default function InfoPane({ onClose }: InfoPaneProps) {
       </section>
 
       <section className="info-section">
-        <h3>Limitations</h3>
+        <h3 className="section-label">Limitations</h3>
         <ul className="info-list">
           <li>Budget data covers department-level groups; individual agencies and NDPBs do not have separate budget entries unless they appear as a distinct OSCAR organisation.</li>
           <li>OSCAR body-level spend figures aggregate all transactions attributed to an organisation code and may differ from figures in individual annual reports.</li>
@@ -197,8 +197,8 @@ export default function InfoPane({ onClose }: InfoPaneProps) {
       </section>
 
       <section className="info-section">
-        <h3>Disclaimer</h3>
-        <p className="info-disclaimer">
+        <h3 className="section-label">Disclaimer</h3>
+        <p>
           The information in this application is provided for general reference purposes only. While every effort has been made to ensure accuracy, the data may be incomplete, incorrect, or out of date. Government structures, ministerial appointments, and organisational relationships change frequently. The author makes no representations or warranties of any kind, express or implied, as to the accuracy, completeness, or fitness for any particular purpose of the information contained herein. The author accepts no liability whatsoever for any loss, damage, or inconvenience arising from reliance on information in this application. Always verify against official sources such as{' '}
           <a href="https://www.gov.uk/government/organisations" target="_blank" rel="noopener noreferrer">GOV.UK</a>.
         </p>

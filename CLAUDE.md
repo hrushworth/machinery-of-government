@@ -120,8 +120,8 @@ Gravity is experimental and deliberately left out of Help.
 
 ## Component conventions
 
-- Every component has a matching `.css` file; CSS class names prefixed with component slug (e.g. `full-view-`, `gravity-view-`, `jurisdiction-`)
-- `darkMode` prop propagates top-down from App; dark variant via CSS class on wrapper (e.g. `full-view-dark`)
+- Styling is layered (see "Colours and styles" below): tokens → shared classes → a component `.css` file only for what is particular to that component, with class names prefixed by component slug (e.g. `jurisdiction-`)
+- Only the three chart views take a `darkMode` prop (Cytoscape and canvas can't read CSS variables); everything else follows the tokens
 - Mobile detection: `window.matchMedia('(max-width: 768px) and (pointer: coarse)')` — touch devices only, not narrow desktop
 - Memoisation: functions passed as props to Cytoscape views should be `useCallback`; arrays that are dependency-compared should be `useMemo`
 - `applyHighlightFilter` + `highlightNode` are `useCallback` in both graph views — stable refs needed for Cytoscape event handlers
@@ -144,7 +144,22 @@ Follows `prefers-color-scheme` until the toggle is used (`darkOverride`, current
 
 **No client-side storage:** the site deliberately uses no cookies, `localStorage`, `sessionStorage` or analytics. Don't add any without asking.
 
-`darkMode` boolean on `App`; `.app-dark` class on the root `.app` div defines `--dm-*` custom properties (`--dm-bg`, `--dm-bg-subtle`, `--dm-border`, `--dm-text`, `--dm-link`, …). Pane dark overrides are written centrally in `App.css` under `.app-dark .classname` — don't scatter them in component CSS. Chart components take a `darkMode` prop for the Cytoscape stylesheet. Focus-view (OrgChart) node labels stay `#333` in both modes because node fills don't change.
+`darkMode` boolean on `App` puts `.app-dark` on the root `.app` div, which swaps the token values in `src/styles/tokens.css`. Don't write `.app-dark .something` rules: use a token, and if none fits add one with both a light and a dark value. Chart views call `chartTheme(darkMode)` from `utils/colors.ts`. Focus-view (OrgChart) node labels stay `#333` in both modes because node fills don't change.
+
+### Colours and styles
+
+Never repeat a colour, text size or corner radius in a component: refer to one of these.
+
+| File | Holds |
+|------|-------|
+| `src/styles/tokens.css` | Every interface colour (light and dark side by side), text size, radius and shadow, as CSS variables: `--text-muted`, `--surface-card`, `--border`, `--accent`, `--font-sm`, `--radius-md`, … |
+| `src/styles/shared.css` | Pieces used in more than one place: `.element-header`, `.close-button-header`, `.section-label`, `.list-card`, `.count-badge`, `.pill`, `.badge`, `.switch-button`, `.external-link`, `.link-button`, `.chart-btn`, `.chart-hint`, `.tooltip`, `.data-section`, `.data-table`, … |
+| `src/utils/colors.ts` | `ELEMENT_STYLES`: label, fill, border and shape of each element type, used by all three charts, the legend and icons. Also `CHART_COLOURS`, `chartTheme()` and `SERIES_COLOURS` (pies) |
+| `src/components/ElementShape.tsx`, `Legend.tsx` | Draw those shapes; the legend is generated from `ELEMENT_STYLES` |
+
+- `main.tsx` imports tokens, then `index.css`, then shared, then `App`, so component CSS can override shared classes.
+- Pills take their colour from an inline `--pill-colour`; list cards take an inline `borderLeftColor`. Coloured text is mixed towards black or white with `--tint-strength` / `--tint-towards` so it stays readable in both modes.
+- Tag colours are data and stay in `data/elements.ts`.
 
 ### Element data
 
@@ -178,7 +193,7 @@ Header buttons are hidden and replaced by a fixed bottom nav (Help, Categories, 
 
 ### Style
 
-Component CSS is co-located. Breakpoints in `App.css`: panel width 350px → 420px at 1600px → 480px at 1920px. UK Gov blue `#003366`/`#004d99` header; element colours in `utils/colors.ts`. Existing class patterns: `.budget-section-label`, `.tab-button`, `.breakdown-btn`, `.bbt-*`, `.sot-*`.
+Component CSS is co-located. Breakpoints in `App.css`: panel width 350px → 420px at 1600px → 480px at 1920px. UK Gov blue `#003366`/`#004d99` header; element colours in `utils/colors.ts`.
 
 ---
 

@@ -3,56 +3,27 @@
   top: calc(100% + 6px);
   right: 0;
   z-index: 9000;
-  background: white;
-  border: 1px solid #d0d0d0;
-  border-radius: 8px;
-  box-shadow: 0 4px 16px rgba(0,0,0,0.15);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
   min-width: 200px;
   padding: 10px;
-  font-size: 0.8rem;
-}
-
-.jurisdiction-panel-dark {
-  background: #1e2329;
-  border-color: #444c56;
-  color: #e6edf3;
+  font-size: var(--font-sm);
 }
 
 .jurisdiction-panel-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-weight: 600;
-  font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: #666;
   margin-bottom: 8px;
   padding-bottom: 6px;
-  border-bottom: 1px solid #e8e8e8;
-}
-
-.jurisdiction-panel-dark .jurisdiction-panel-header {
-  color: #8b949e;
-  border-bottom-color: #444c56;
+  border-bottom: 1px solid var(--border);
 }
 
 .jurisdiction-clear {
-  font-size: 0.72rem;
-  color: #c0392b;
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: 2px 4px;
-  border-radius: 3px;
-}
-
-.jurisdiction-clear:hover {
-  background: #fde8e8;
-}
-
-.jurisdiction-panel-dark .jurisdiction-clear:hover {
-  background: rgba(192, 57, 43, 0.2);
+  color: var(--negative);
+  text-transform: none;
 }
 
 .jurisdiction-group {
@@ -63,17 +34,8 @@
   margin-bottom: 0;
 }
 
-.jurisdiction-group-label {
-  font-size: 0.68rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: #999;
+.jurisdiction-group > .section-label {
   margin-bottom: 3px;
-}
-
-.jurisdiction-panel-dark .jurisdiction-group-label {
-  color: #6e7681;
 }
 
 .jurisdiction-item {
@@ -81,41 +43,28 @@
   width: 100%;
   text-align: left;
   padding: 5px 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   border: none;
   background: none;
   cursor: pointer;
-  color: #333;
-  font-size: 0.8rem;
-  transition: background 0.15s;
+  color: var(--text);
+  font-size: var(--font-sm);
+  transition: background var(--speed);
 }
 
 .jurisdiction-item:hover {
-  background: #f0f4ff;
-  color: #0a3d8f;
+  background: var(--surface-hover);
+  color: var(--accent);
 }
 
 .jurisdiction-item-active {
-  background: #e8f0fe;
-  color: #1a56db;
+  background: var(--accent-bg);
+  color: var(--accent);
   font-weight: 600;
 }
 
 .jurisdiction-item-active::before {
   content: '✓ ';
-}
-
-.jurisdiction-panel-dark .jurisdiction-item {
-  color: #e6edf3;
-}
-
-.jurisdiction-panel-dark .jurisdiction-item:hover {
-  background: #2d333b;
-}
-
-.jurisdiction-panel-dark .jurisdiction-item-active {
-  background: rgba(26, 86, 219, 0.2);
-  color: #79b8ff;
 }
 
 .jurisdiction-panel-backdrop {
@@ -129,7 +78,7 @@
     display: block;
     position: fixed;
     inset: 0;
-    background: rgba(0, 0, 0, 0.35);
+    background: var(--scrim);
     z-index: 9000;
   }
 
@@ -144,12 +93,12 @@
     z-index: 9001;
     min-width: 0;
     padding: 12px;
-    font-size: 0.85rem;
+    font-size: var(--font-md);
   }
 
   .jurisdiction-item {
     padding: 10px 10px;
-    font-size: 0.85rem;
+    font-size: var(--font-md);
     min-height: 44px;
     display: flex;
     align-items: center;

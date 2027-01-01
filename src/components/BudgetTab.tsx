@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { PieChart, Pie, Tooltip, ResponsiveContainer } from 'recharts'
 import type { BudgetProfile, BudgetLine } from '../data/budgets'
+import { SERIES_COLOURS, SERIES_OTHER } from '../utils/colors'
 import './BudgetTab.css'
 
 interface BudgetTabProps {
@@ -9,12 +10,6 @@ interface BudgetTabProps {
 }
 
 type Breakdown = 'type' | 'programme' | 'body'
-
-const PIE_COLOURS = [
-  '#2980b9', '#27ae60', '#e67e22', '#8e44ad', '#c0392b',
-  '#16a085', '#d35400', '#2c3e50', '#f39c12', '#7f8c8d',
-  '#1abc9c', '#e91e63',
-]
 
 // Slices below this share of total are folded into "Other" on the pie only
 const OTHER_THRESHOLD = 0.02
@@ -56,14 +51,14 @@ function buildChartData(lines: BudgetLine[]): {
 
   const colourMap = new Map<string, string>()
   const pieData: PieEntry[] = main.map((l, i) => {
-    const fill = PIE_COLOURS[i % PIE_COLOURS.length]
+    const fill = SERIES_COLOURS[i % SERIES_COLOURS.length]
     colourMap.set(l.label, fill)
     return { name: l.label, value: Math.abs(l.amount), fill, elementId: l.elementId }
   })
 
   if (small.length > 0) {
     const otherTotal = small.reduce((s, l) => s + Math.abs(l.amount), 0)
-    pieData.push({ name: 'Other', value: otherTotal, fill: '#bdc3c7' })
+    pieData.push({ name: 'Other', value: otherTotal, fill: SERIES_OTHER })
   }
 
   return { pieData, tableRows: sorted, colourMap }
@@ -75,9 +70,9 @@ function ChartTooltip({ active, payload }: TooltipProps) {
   if (!active || !payload?.length) return null
   const { name, value } = payload[0].payload
   return (
-    <div className="budget-tooltip">
-      <div className="budget-tooltip-label">{name}</div>
-      <div className="budget-tooltip-value">{formatAmount(value)}</div>
+    <div className="tooltip">
+      <div className="tooltip-label">{name}</div>
+      <div className="tooltip-value">{formatAmount(value)}</div>
     </div>
   )
 }
@@ -90,25 +85,20 @@ function BreakdownTable({ rows, isIncome, colourMap, onSelectElement }: {
 }) {
   if (!rows.length) return null
   return (
-    <table className="budget-breakdown-table">
+    <table className="data-table">
       <tbody>
         {rows.map((row, i) => {
           const colour = colourMap.get(row.label)
           const { elementId } = row
           return (
             <tr key={i}>
-              <td className="bbt-swatch">
-                {colour
-                  ? <span className="bbt-dot" style={{ background: colour }} />
-                  : <span className="bbt-dot bbt-dot-other" />
-                }
-              </td>
-              <td className="bbt-label">
+              <td className="data-table-swatch"><span style={{ background: colour ?? SERIES_OTHER }} /></td>
+              <td className="data-table-label">
                 {elementId && onSelectElement
                   ? <button type="button" className="link-button" onClick={() => onSelectElement(elementId)}>{row.label}</button>
                   : row.label}
               </td>
-              <td className="bbt-amount">{isIncome ? formatSigned(row.amount) : formatAmount(row.amount)}</td>
+              <td className="data-table-amount">{isIncome ? formatSigned(row.amount) : formatAmount(row.amount)}</td>
             </tr>
           )
         })}
@@ -122,18 +112,18 @@ interface DelAmeBarProps {
 }
 function DelAmeBar({ delAdmin, delProg, deptAme, nonDeptAme }: DelAmeBarProps) {
   const segments = [
-    { label: 'DEL Admin',     value: Math.max(0, delAdmin),   colour: '#2980b9' },
-    { label: 'DEL Programme', value: Math.max(0, delProg),    colour: '#27ae60' },
-    { label: 'Dept AME',      value: Math.max(0, deptAme),    colour: '#e67e22' },
-    { label: 'Non-Dept AME',  value: Math.max(0, nonDeptAme), colour: '#8e44ad' },
+    { label: 'DEL Admin',     value: Math.max(0, delAdmin),   colour: SERIES_COLOURS[0] },
+    { label: 'DEL Programme', value: Math.max(0, delProg),    colour: SERIES_COLOURS[1] },
+    { label: 'Dept AME',      value: Math.max(0, deptAme),    colour: SERIES_COLOURS[2] },
+    { label: 'Non-Dept AME',  value: Math.max(0, nonDeptAme), colour: SERIES_COLOURS[3] },
   ].filter(s => s.value > 0)
 
   const total = segments.reduce((s, seg) => s + seg.value, 0)
   if (total === 0) return null
 
   return (
-    <div className="del-ame-section">
-      <div className="budget-section-label">DEL / AME Split</div>
+    <div className="data-section del-ame-section">
+      <div className="section-label">DEL / AME Split</div>
       <div className="del-ame-bar">
         {segments.map(seg => (
           <div
@@ -179,24 +169,24 @@ function ChartBlock({ expenditureLines, incomeLines, expenditureLabel, incomeLab
   if (pieData.length === 0) return null
 
   return (
-    <div className="budget-chart-section">
+    <div className="data-section">
       {hasIncome && hasExpenditure && (
-        <div className="breakdown-bar" style={{ marginBottom: '0.5rem' }}>
+        <div className="switch-row" style={{ marginBottom: '0.5rem' }}>
           <button
-            className={`breakdown-btn${!effectiveShowIncome ? ' breakdown-btn-active' : ''}`}
+            className={`switch-button${!effectiveShowIncome ? ' switch-button-active' : ''}`}
             onClick={() => setShowIncome(false)}
           >
             {expenditureLabel}
           </button>
           <button
-            className={`breakdown-btn${effectiveShowIncome ? ' breakdown-btn-active' : ''}`}
+            className={`switch-button${effectiveShowIncome ? ' switch-button-active' : ''}`}
             onClick={() => setShowIncome(true)}
           >
             {incomeLabel}
           </button>
         </div>
       )}
-      <div className="budget-section-label">
+      <div className="section-label">
         {effectiveShowIncome ? incomeLabel : expenditureLabel}
       </div>
       <ResponsiveContainer width="100%" height={180}>
@@ -240,23 +230,23 @@ export default function BudgetTab({ budgetProfile, onSelectElement }: BudgetTabP
   const hasBodies     = budget.bodyLines.length > 0
 
   return (
-    <div className="budget-tab">
+    <div className="data-tab">
 
       {/* ── Summary ── */}
-      <div className="budget-summary">
-        <div className="budget-summary-year">{budget.financialYear} Outturn</div>
+      <div className="data-summary budget-summary">
+        <div className="section-label">{budget.financialYear} Outturn</div>
         <div className="budget-summary-figures">
           <div className="budget-figure budget-figure-net">
-            <div className="budget-figure-label">Net Expenditure</div>
+            <div className="section-label">Net Expenditure</div>
             <div className="budget-figure-value">{formatAmount(budget.totalNetExpenditure)}</div>
           </div>
           <div className="budget-figure budget-figure-gross">
-            <div className="budget-figure-label">Gross Expenditure</div>
+            <div className="section-label">Gross Expenditure</div>
             <div className="budget-figure-value">{formatAmount(budget.totalGrossExpenditure)}</div>
           </div>
           {hasIncome && (
             <div className="budget-figure budget-figure-income">
-              <div className="budget-figure-label">Income</div>
+              <div className="section-label">Income</div>
               <div className="budget-figure-value">{formatSigned(budget.totalIncome)}</div>
             </div>
           )}
@@ -273,16 +263,16 @@ export default function BudgetTab({ budgetProfile, onSelectElement }: BudgetTabP
 
       {/* ── Breakdown switcher ── */}
       {(hasProgrammes || hasBodies) && (
-        <div className="breakdown-bar" role="group" aria-label="Spending breakdown view">
+        <div className="switch-row" role="group" aria-label="Spending breakdown view">
           <button
-            className={`breakdown-btn${breakdown === 'type' ? ' breakdown-btn-active' : ''}`}
+            className={`switch-button${breakdown === 'type' ? ' switch-button-active' : ''}`}
             onClick={() => setBreakdown('type')}
           >
             By Type
           </button>
           {hasProgrammes && (
             <button
-              className={`breakdown-btn${breakdown === 'programme' ? ' breakdown-btn-active' : ''}`}
+              className={`switch-button${breakdown === 'programme' ? ' switch-button-active' : ''}`}
               onClick={() => setBreakdown('programme')}
             >
               By Programme
@@ -290,7 +280,7 @@ export default function BudgetTab({ budgetProfile, onSelectElement }: BudgetTabP
           )}
           {hasBodies && (
             <button
-              className={`breakdown-btn${breakdown === 'body' ? ' breakdown-btn-active' : ''}`}
+              className={`switch-button${breakdown === 'body' ? ' switch-button-active' : ''}`}
               onClick={() => setBreakdown('body')}
             >
               By Body
@@ -331,7 +321,7 @@ export default function BudgetTab({ budgetProfile, onSelectElement }: BudgetTabP
       )}
 
       {/* ── Footer ── */}
-      <div className="budget-footer">
+      <div className="data-footer">
         {budget.annualReportUrl && (
           <a
             href={budget.annualReportUrl}
@@ -342,9 +332,9 @@ export default function BudgetTab({ budgetProfile, onSelectElement }: BudgetTabP
             Full annual report ↗
           </a>
         )}
-        <p className="budget-source">Source: {budget.sourceLabel}</p>
+        <p>Source: {budget.sourceLabel}</p>
         {budget.notes && <p className="budget-notes">{budget.notes}</p>}
-        <p className="budget-ogl">
+        <p>
           Contains public sector information licensed under the{' '}
           <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" target="_blank" rel="noopener noreferrer">
             Open Government Licence v3.0

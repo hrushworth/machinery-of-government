@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useCallback } from 'react'
 import cytoscape from 'cytoscape'
 import { govElements } from '../data/elements'
-import { getElementColor } from '../utils/colors'
+import { CHART_COLOURS, chartTheme, elementNodeStyles, getElementColor } from '../utils/colors'
 import { drawGraphLabels, type GraphLabel } from '../utils/graphLabels'
 import './FullView.css'
 
@@ -673,7 +673,7 @@ export default function FullView({ onSelectElement, onDeselect, onReset, selecte
       const src = e.source().id()
       const tgt = e.target().id()
       if (highlight.has(src) && highlight.has(tgt)) {
-        e.style({ 'opacity': 1, 'line-color': '#333', 'target-arrow-color': '#333', 'width': '2px', 'z-index': 200 })
+        e.style({ 'opacity': 1, 'line-color': chartTheme(darkModeRef.current).highlightedEdge, 'target-arrow-color': chartTheme(darkModeRef.current).highlightedEdge, 'width': '2px', 'z-index': 200 })
       } else {
         e.style({ 'opacity': 0.04 })
       }
@@ -782,79 +782,13 @@ export default function FullView({ onSelectElement, onDeselect, onReset, selecte
             'z-index': 1,
           } as any,
         },
-        // Official shapes
-        {
-          selector: 'node[category="official"]',
-          style: { 'shape': 'ellipse', 'border-color': '#c0392b' },
-        },
-        {
-          selector: 'node[category="official"][subtype="prime-minister"]',
-          style: { 'shape': 'heptagon', 'border-color': '#5c0000' },
-        },
-        {
-          selector: 'node[category="official"][subtype="cabinet-minister"]',
-          style: { 'shape': 'octagon', 'border-color': '#922b21' },
-        },
-        {
-          selector: 'node[category="official"][subtype="junior-minister"]',
-          style: { 'shape': 'ellipse', 'border-color': '#cd6155' },
-        },
-        {
-          selector: 'node[category="official"][subtype="civil-servant"]',
-          style: { 'shape': 'ellipse', 'border-color': '#2980b9' },
-        },
-        {
-          selector: 'node[category="official"][subtype="independent"]',
-          style: { 'shape': 'ellipse', 'border-color': '#229954' },
-        },
-        // Department shapes
-        {
-          selector: 'node[category="department"]',
-          style: { 'shape': 'rectangle', 'border-color': '#e74c3c' },
-        },
-        {
-          selector: 'node[category="department"][subtype="non-ministerial"]',
-          style: { 'shape': 'rectangle', 'border-color': '#2980b9' },
-        },
-        {
-          selector: 'node[category="department"][subtype="agency"]',
-          style: { 'shape': 'roundrectangle', 'border-color': '#7d3c98' },
-        },
-        {
-          selector: 'node[category="department"][subtype="division-directorate"]',
-          style: { 'shape': 'roundrectangle', 'border-color': '#e74c3c' },
-        },
-        // Body shapes
-        {
-          selector: 'node[category="body"]',
-          style: { 'shape': 'diamond', 'border-color': '#229954' },
-        },
-        {
-          selector: 'node[category="body"][subtype="advisory-ndpb"]',
-          style: { 'shape': 'diamond', 'border-color': '#b7950b' },
-        },
-        {
-          selector: 'node[category="body"][subtype="tribunal"]',
-          style: { 'shape': 'diamond', 'border-color': '#5d6d7e' },
-        },
-        {
-          selector: 'node[category="body"][subtype="public-corporation"]',
-          style: { 'shape': 'rhomboid', 'height': `${NODE_SIZE * 0.75}px`, 'border-color': '#1a5276' },
-        },
-        {
-          selector: 'node[category="body"][subtype="royal-charter-body"]',
-          style: { 'shape': 'rhomboid', 'height': `${NODE_SIZE * 0.75}px`, 'border-color': '#6c3483' },
-        },
-        {
-          selector: 'node[category="body"][subtype="other"]',
-          style: { 'shape': 'rhomboid', 'height': `${NODE_SIZE * 0.75}px`, 'border-color': '#616a6b' },
-        },
+        ...elementNodeStyles(NODE_SIZE),
         // Previewed node indicator (mobile: tapped but not yet selected)
         {
           selector: 'node.fv-previewed',
           style: {
             'border-width': '3px',
-            'border-color': '#2980b9',
+            'border-color': CHART_COLOURS.previewed,
             'opacity': 1,
             'z-index': 450,
           } as any,
@@ -864,7 +798,7 @@ export default function FullView({ onSelectElement, onDeselect, onReset, selecte
           selector: 'node.fv-selected',
           style: {
             'border-width': '4px',
-            'border-color': '#f39c12',
+            'border-color': CHART_COLOURS.selected,
             'opacity': 1,
             'z-index': 500,
           } as any,
@@ -874,8 +808,8 @@ export default function FullView({ onSelectElement, onDeselect, onReset, selecte
           selector: 'edge',
           style: {
             'width': '1px',
-            'line-color': darkMode ? '#555' : '#aaa',
-            'target-arrow-color': darkMode ? '#555' : '#aaa',
+            'line-color': chartTheme(darkMode).edge,
+            'target-arrow-color': chartTheme(darkMode).edge,
             'target-arrow-shape': 'triangle',
             'curve-style': 'bezier',
             'opacity': 0.3,
@@ -976,6 +910,7 @@ export default function FullView({ onSelectElement, onDeselect, onReset, selecte
 
   // Update edge and label colours when dark mode toggles
   useEffect(() => {
+    const changed = darkModeRef.current !== darkMode
     darkModeRef.current = darkMode
     drawLabels()
     const cy = cyRef.current
@@ -983,11 +918,12 @@ export default function FullView({ onSelectElement, onDeselect, onReset, selecte
     cy.style()
       .selector('edge')
       .style({
-        'line-color': darkMode ? '#555' : '#aaa',
-        'target-arrow-color': darkMode ? '#555' : '#aaa',
+        'line-color': chartTheme(darkMode).edge,
+        'target-arrow-color': chartTheme(darkMode).edge,
       })
       .update()
-  }, [darkMode, drawLabels])
+    if (changed) restoreHighlight(cy) // recolour the lines that are highlighted now
+  }, [darkMode, drawLabels, restoreHighlight])
 
   useEffect(() => { isMobileRef.current = isMobile }, [isMobile])
   // Declared before the effects below so they (and applyHighlightFilter) read the current selection
@@ -1139,19 +1075,19 @@ export default function FullView({ onSelectElement, onDeselect, onReset, selecte
 
   return (
     <div
-      className={`full-view-wrapper${darkMode ? ' full-view-dark' : ' full-view-light'}`}
+      className="chart-view"
       onMouseMove={handleMouseMove}
     >
-      <div ref={containerRef} className="full-view-canvas" />
+      <div ref={containerRef} className="chart-canvas" />
       <canvas ref={labelCanvasRef} className="full-view-labels" aria-hidden="true" />
-      <div className="full-view-buttons">
-        <button className="full-view-btn" onClick={handleRandom} title="Random element" aria-label="Random element" style={{ fontSize: '18px', lineHeight: 1 }}>⚄</button>
-        <button className="full-view-btn" onClick={handleReCentre} title="Re-centre on PM" aria-label="Re-centre on PM">↺</button>
+      <div className="chart-buttons">
+        <button className="chart-btn chart-btn-icon" onClick={handleRandom} title="Random element" aria-label="Random element">⚄</button>
+        <button className="chart-btn chart-btn-icon" onClick={handleReCentre} title="Re-centre on PM" aria-label="Re-centre on PM">↺</button>
       </div>
-      <div className="full-view-hint">{isMobile ? 'Tap to preview · Drag to move · Pinch to zoom' : 'Hover to explore · Click to select · Scroll to zoom'}</div>
+      <div className="chart-hint">{isMobile ? 'Tap to preview · Drag to move · Pinch to zoom' : 'Hover to explore · Click to select · Scroll to zoom'}</div>
       <div
         ref={tooltipRef}
-        className={`full-view-tooltip${darkMode ? ' full-view-tooltip-dark' : ''}`}
+        className="tooltip tooltip-cursor"
         style={{ display: 'none' }}
       />
     </div>

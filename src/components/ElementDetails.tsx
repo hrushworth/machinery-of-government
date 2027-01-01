@@ -70,19 +70,19 @@ function RelatedItem({ element, secondary, onSelect }: { element: GovElement; se
     <li>
       <button
         type="button"
-        className={`relationship-item${secondary ? ' relationship-item-secondary' : ''}`}
+        className={`list-card${secondary ? ' relationship-item-secondary' : ''}`}
         onClick={() => onSelect(element.id)}
-        style={{ borderLeftColor: color }}
+        style={{ borderLeftColor: color, '--item-colour': color } as React.CSSProperties}
       >
-        <span className="item-type" style={{ color }} aria-hidden="true">
+        <span className="item-type" aria-hidden="true">
           {element.category === 'official' ? '👤' : element.category === 'department' ? '🏛️' : element.category === 'group' ? '⭐' : getBodyEmoji(element.subtype)}
         </span>
         <span className="item-content">
-          <span className="item-name">{element.name}</span>
+          <span className="list-card-name">{element.name}</span>
           {element.currentHolder && (
-            <span className="item-subtitle item-holder">{element.currentHolder}</span>
+            <span className="list-card-note">{element.currentHolder}</span>
           )}
-          <span className="item-subtitle" style={{ color }}>
+          <span className="list-card-note item-category">
             {getCategoryLabel(element.category, element.subtype).replace(/^[^\s]*\s/, '')}
           </span>
         </span>
@@ -194,7 +194,7 @@ export default function ElementDetails({ elementId, activeTab, onTabChange, onSe
         const isCollapsed = collapsedSections.has(sectionKey)
         return (
           <div className={`detail-section professions-section${isMobile ? ' detail-section-collapsible' : ''}${isCollapsed ? ' collapsed' : ''}`}>
-            <h3 onClick={() => isMobile && setCollapsedSections(prev => {
+            <h3 className="section-label" onClick={() => isMobile && setCollapsedSections(prev => {
               const next = new Set(prev)
               next.has(sectionKey) ? next.delete(sectionKey) : next.add(sectionKey)
               return next
@@ -225,7 +225,7 @@ export default function ElementDetails({ elementId, activeTab, onTabChange, onSe
             {typeTags.length > 0 && (
               <div className="element-tag-row">
                 {typeTags.map(tag => (
-                  <span key={tag.id} className="element-tag-pill" style={{ '--tag-colour': tag.colour } as React.CSSProperties}
+                  <span key={tag.id} className="pill pill-filled" style={{ '--pill-colour': tag.colour } as React.CSSProperties}
                     onClick={() => onOpenTag(tag.id)} role="button" tabIndex={0}
                     onKeyDown={(e) => e.key === 'Enter' && onOpenTag(tag.id)}>
                     {tag.label}
@@ -236,7 +236,7 @@ export default function ElementDetails({ elementId, activeTab, onTabChange, onSe
             {sectorTags.length > 0 && (
               <div className="element-tag-row">
                 {sectorTags.map(tag => (
-                  <span key={tag.id} className="element-tag-pill element-tag-pill-sector" style={{ '--tag-colour': tag.colour } as React.CSSProperties}
+                  <span key={tag.id} className="pill" style={{ '--pill-colour': tag.colour } as React.CSSProperties}
                     onClick={() => onOpenTag(tag.id)} role="button" tabIndex={0}
                     onKeyDown={(e) => e.key === 'Enter' && onOpenTag(tag.id)}>
                     {tag.label}
@@ -250,14 +250,14 @@ export default function ElementDetails({ elementId, activeTab, onTabChange, onSe
 
       {element.role && (
         <div className="detail-section">
-          <h3>Role</h3>
+          <h3 className="section-label">Role</h3>
           <p className="role-text">{element.role}</p>
         </div>
       )}
 
       {element.currentHolder && (
         <div className="detail-section">
-          <h3>Current Holder</h3>
+          <h3 className="section-label">Current Holder</h3>
           <p className="role-text">
             {element.currentHolder}
             {element.currentHolderSince && (
@@ -269,7 +269,7 @@ export default function ElementDetails({ elementId, activeTab, onTabChange, onSe
 
       {element.jurisdictions && element.jurisdictions.length > 0 && (
         <div className="detail-section">
-          <h3>Jurisdiction</h3>
+          <h3 className="section-label">Jurisdiction</h3>
           <p className="role-text">
             {element.jurisdictions.map(j => jurisdictionInfo[j]?.label ?? j).join(', ')}
           </p>
@@ -278,7 +278,7 @@ export default function ElementDetails({ elementId, activeTab, onTabChange, onSe
 
       {element.infoUrl && (
         <div className="detail-section">
-          <h3>Further Information</h3>
+          <h3 className="section-label">Further Information</h3>
           <a href={element.infoUrl} target="_blank" rel="noopener noreferrer" className="external-link">
             View more details ↗
           </a>
@@ -294,7 +294,7 @@ export default function ElementDetails({ elementId, activeTab, onTabChange, onSe
             const isCollapsed = collapsedSections.has(sectionKey)
             return (
             <div key={relationshipType} className={`detail-section${isMobile ? ' detail-section-collapsible' : ''}${isCollapsed ? ' collapsed' : ''}`}>
-              <h3 onClick={() => isMobile && setCollapsedSections(prev => {
+              <h3 className="section-label" onClick={() => isMobile && setCollapsedSections(prev => {
                 const next = new Set(prev)
                 next.has(sectionKey) ? next.delete(sectionKey) : next.add(sectionKey)
                 return next
@@ -314,7 +314,7 @@ export default function ElementDetails({ elementId, activeTab, onTabChange, onSe
             const isCollapsed = collapsedSections.has(sectionKey)
             return (
               <div className={`detail-section${isMobile ? ' detail-section-collapsible' : ''}${isCollapsed ? ' collapsed' : ''}`}>
-                <h3 onClick={() => isMobile && setCollapsedSections(prev => {
+                <h3 className="section-label" onClick={() => isMobile && setCollapsedSections(prev => {
                   const next = new Set(prev)
                   next.has(sectionKey) ? next.delete(sectionKey) : next.add(sectionKey)
                   return next
@@ -345,7 +345,7 @@ export default function ElementDetails({ elementId, activeTab, onTabChange, onSe
             const secondaryItems = connected.secondaryChildren.filter(child => getRelationshipLabel(element, child).parentLabel === relationshipType)
             return (
             <div key={relationshipType} className={`detail-section${isMobile ? ' detail-section-collapsible' : ''}${isCollapsed ? ' collapsed' : ''}`}>
-              <h3 onClick={() => isMobile && setCollapsedSections(prev => {
+              <h3 className="section-label" onClick={() => isMobile && setCollapsedSections(prev => {
                 const next = new Set(prev)
                 next.has(sectionKey) ? next.delete(sectionKey) : next.add(sectionKey)
                 return next
@@ -385,7 +385,14 @@ export default function ElementDetails({ elementId, activeTab, onTabChange, onSe
     }
 
     const typeLabels: Record<string, string> = { power: 'Power', duty: 'Duty', function: 'Function', responsibility: 'Responsibility' }
-    const typeColours: Record<string, string> = { power: '#6c3483', duty: '#1a5276', function: '#1e8449', responsibility: '#784212' }
+    const typeHues: Record<string, string> = { power: 'purple', duty: 'blue', function: 'green', responsibility: 'amber' }
+    const sourceBadges: Record<string, { label: string; hue: string }> = {
+      act: { label: 'Act', hue: 'green' },
+      'statutory-instrument': { label: 'SI', hue: 'blue' },
+      prerogative: { label: 'Prerogative', hue: 'amber' },
+      'case-law': { label: 'Case law', hue: 'red' },
+      convention: { label: 'Convention', hue: 'purple' },
+    }
 
     return (
       <>
@@ -394,9 +401,10 @@ export default function ElementDetails({ elementId, activeTab, onTabChange, onSe
             {presentTypes.map(type => (
               <button
                 key={type}
-                className={`power-filter-btn${activePowerTypes.has(type) ? ' active' : ''}`}
-                style={{ '--type-colour': typeColours[type] } as React.CSSProperties}
+                className={`pill${activePowerTypes.has(type) ? ' pill-filled' : ''}`}
+                style={{ '--pill-colour': `var(--badge-${typeHues[type]})` } as React.CSSProperties}
                 onClick={() => toggleType(type)}
+                aria-pressed={activePowerTypes.has(type)}
               >
                 {typeLabels[type]}
               </button>
@@ -404,10 +412,10 @@ export default function ElementDetails({ elementId, activeTab, onTabChange, onSe
           </div>
         )}
         {filtered.map(power => (
-          <div key={power.id} className={`power-card power-card-${power.powerType}`}>
+          <div key={power.id} className="power-card" style={{ borderLeftColor: `var(--badge-${typeHues[power.powerType]})` }}>
             <div className="power-card-header">
-              <span className={`power-type-badge power-type-${power.powerType}`}>
-                {power.powerType.charAt(0).toUpperCase() + power.powerType.slice(1)}
+              <span className={`badge badge-${typeHues[power.powerType]}`}>
+                {typeLabels[power.powerType]}
               </span>
               {power.inForceFrom && (
                 <span className="power-since">Since {power.inForceFrom}</span>
@@ -418,16 +426,11 @@ export default function ElementDetails({ elementId, activeTab, onTabChange, onSe
 
             {power.sources.length > 0 && (
               <div className="power-sources">
-                <div className="power-sources-label">Source{power.sources.length > 1 ? 's' : ''}</div>
+                <div className="section-label">Source{power.sources.length > 1 ? 's' : ''}</div>
                 <ul className="power-sources-list">
                   {power.sources.map((src, i) => (
                     <li key={i} className="power-source-item">
-                      <span className={`source-type-badge source-type-${src.type}`}>
-                        {src.type === 'statutory-instrument' ? 'SI' :
-                         src.type === 'act' ? 'Act' :
-                         src.type === 'prerogative' ? 'Prerogative' :
-                         src.type === 'case-law' ? 'Case law' : 'Convention'}
-                      </span>
+                      <span className={`badge badge-${sourceBadges[src.type].hue}`}>{sourceBadges[src.type].label}</span>
                       {src.legislationUrl ? (
                         <a href={src.legislationUrl} target="_blank" rel="noopener noreferrer" className="source-link">
                           {src.title}{src.section ? `, ${src.section}` : ''}
@@ -536,7 +539,7 @@ export default function ElementDetails({ elementId, activeTab, onTabChange, onSe
             onClick={() => selectTab(tab.id)}
           >
             {tab.label}
-            {tab.count && <span className="tab-count">{tab.count}</span>}
+            {tab.count && <span className="count-badge">{tab.count}</span>}
           </button>
         ))}
       </div>
