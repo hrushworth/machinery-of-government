@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useCallback } from 'react'
 import cytoscape from 'cytoscape'
 import { govElements } from '../data/elements'
-import { CHART_COLOURS, chartTheme, elementNodeStyles, getElementColor } from '../utils/colors'
+import { CHART_COLOURS, ELEMENT_STYLES, chartTheme, elementNodeStyles, getElementColor } from '../utils/colors'
 import { drawGraphLabels, type GraphLabel } from '../utils/graphLabels'
+import { getBreadcrumb } from '../utils/breadcrumb'
 import './FullView.css'
 
 interface FullViewProps {
@@ -145,7 +146,7 @@ function meanAngle(angles: number[]): number {
   return Math.atan2(sinSum / angles.length, cosSum / angles.length)
 }
 
-// Per-ring metadata used both for initial placement and for selection rotation
+// Per-ring metadata used for the regular layout and for arranging around a selection
 interface RingData {
   tier: number
   radius: number
@@ -160,7 +161,7 @@ interface RingData {
 const ringRadius = (tier: number) => {
   // Integer tiers have fixed radii; fractional tiers (e.g. 2.5) interpolate between neighbours
   const integerRadii = (t: number) => {
-    const baseRadii: Record<number, number> = { 1: 180, 2: 330, 3: 520, 4: 720 }
+    const baseRadii: Record<number, number> = { 0: 0, 1: 180, 2: 330, 3: 520, 4: 720 }
     return baseRadii[t] ?? 720 + (t - 4) * 220
   }
   const floor = Math.floor(tier)
@@ -171,7 +172,6 @@ const ringRadius = (tier: number) => {
 
 function buildPositions(tiers: Map<string, number>): {
   positions: Map<string, { x: number; y: number }>
-  nodeAngles: Map<string, number>
   rings: Map<number, RingData>
 } {
   const byTier = new Map<number, string[]>()
@@ -239,134 +239,166 @@ function buildPositions(tiers: Map<string, number>): {
     rings.set(t, { tier: t, radius, orderedIds: [...ids], step, baseRotation: bestRotation })
   }
 
-  return { positions, nodeAngles, rings }
+  return { positions, rings }
 }
 
-const { positions: nodePositions, nodeAngles: baseNodeAngles, rings: ringData } = buildPositions(tierMap)
+const { positions: nodePositions, rings: ringData } = buildPositions(tierMap)
 
-// ── Ring rotation for selection ───────────────────────────────────────────────
-// Given a selected node, compute new positions for all nodes by rotating each
-// ring so the selected node sits at angle +π/2 (bottom), then rotating every
-// other ring tier-by-tier (outward from selected tier) to minimise angular
-// distance between nodes and their parents' new positions.
+// ── Layout around a selection ─────────────────────────────────────────────────
+// The selected node sits at the bottom of its ring, on the chart's vertical centre line.
+// On every ring the nodes linked to it (all ancestors, direct children) are gathered next to
+// each other around that line, and the rest of the ring is spread over what remains.
+// Ancestors are therefore always above the selected node, and children further out.
 
-const TARGET_ANGLE = Math.PI / 2  // selected node sits at the bottom
+const DOWN = Math.PI / 2 // angle of the bottom of a ring
 
-function computeRotatedPositions(
+interface Polar { angle: number; radius: number }
+interface Point { x: number; y: number }
+interface Arrangement {
+  places: Map<string, Polar>
+  camera: { zoom: number; centre: Point } // centre = chart point shown in the middle of the view
+}
+
+const FOCUS_MARGIN = { top: 75, bottom: 95, side: 150 } // screen px kept clear for labels and the toolbar
+const LINKED_SPACING = 120              // preferred screen px between linked neighbours on a ring
+const SIDESTEP = 85                     // screen px a lone node moves off the centre line
+const MAX_HALF_SPAN = Math.PI * 0.47    // linked nodes stay within the lower half of their ring
+const MIN_CLEAR_HALF_ANGLE = Math.PI / 7 // space kept clear of unlinked nodes around the centre line
+
+// Position of each element type in the legend, used to keep types together
+const typeOrder = Object.entries(ELEMENT_STYLES).flatMap(([category, subtypes]) => Object.keys(subtypes).map(subtype => `${category}/${subtype}`))
+const typeRank = (id: string) => typeOrder.indexOf(`${govElements[id].category}/${govElements[id].subtype}`)
+
+/** All ancestors (the main line of accountability first) and the direct children of an element. */
+function getLinked(id: string): { ancestors: string[]; children: string[] } {
+  const ancestors = new Set<string>()
+  const queue = [...(_allParents.get(id) ?? [])]
+  while (queue.length > 0) {
+    const pid = queue.shift()!
+    if (!govElements[pid] || pid === id || ancestors.has(pid)) continue
+    ancestors.add(pid)
+    queue.push(...(_allParents.get(pid) ?? []))
+  }
+  const mainLine = getBreadcrumb(id).map(el => el.id).filter(pid => ancestors.has(pid))
+  return {
+    ancestors: [...new Set([...mainLine, ...ancestors])],
+    children: [...(_allChildren.get(id) ?? [])].filter(cid => govElements[cid] && cid !== id && !ancestors.has(cid)),
+  }
+}
+
+function basePlaces(rings: Map<number, RingData>): Map<string, Polar> {
+  const places = new Map<string, Polar>([['pm', { angle: DOWN, radius: 0 }]])
+  for (const { orderedIds, step, baseRotation, radius } of rings.values()) {
+    orderedIds.forEach((id, i) => places.set(id, { angle: step * ((i + baseRotation) % orderedIds.length), radius }))
+  }
+  return places
+}
+
+function arrangeAround(
   selectedId: string,
   tiers: Map<string, number>,
-  nodeAngles: Map<string, number>,
   rings: Map<number, RingData>,
-): {
-  positions: Map<string, { x: number; y: number }>
-  ringDeltas: Map<number, number>
-} | null {
-  const selectedTier = tiers.get(selectedId)
-  if (selectedTier == null || selectedTier === 0) return null
+  viewport: { width: number; height: number },
+): Arrangement {
+  const places = basePlaces(rings)
+  // Everything hangs off the PM, so the regular rings already are the arrangement
+  if (selectedId === 'pm') return { places, camera: { zoom: DEFAULT_ZOOM, centre: { x: 0, y: 0 } } }
 
-  const effectiveAngles = new Map<string, number>(nodeAngles)
-  const rotationOffsets = new Map<number, number>()
+  const inChart = (id: string) => tiers.has(id) && govElements[id].category !== 'group'
+  const linked = getLinked(selectedId)
+  const ancestors = linked.ancestors.filter(inChart)
+  const children = linked.children.filter(inChart)
+  const selectedTier = tiers.get(selectedId)!
 
-  // Step 1: rotate the selected node's ring so it lands at TARGET_ANGLE
-  const selectedRing = rings.get(selectedTier)
-  if (!selectedRing) return null
-
-  const selectedIndex = selectedRing.orderedIds.indexOf(selectedId)
-  if (selectedIndex === -1) return null
-
-  const baseAngle = selectedRing.step * ((selectedIndex + selectedRing.baseRotation) % selectedRing.orderedIds.length)
-  // Shortest-arc delta so the ring rotates the least possible distance
-  let delta = normaliseAngle(TARGET_ANGLE - baseAngle)
-  if (delta > Math.PI) delta -= 2 * Math.PI
-  rotationOffsets.set(selectedTier, delta)
-
-  for (let i = 0; i < selectedRing.orderedIds.length; i++) {
-    const id = selectedRing.orderedIds[i]
-    const base = selectedRing.step * ((i + selectedRing.baseRotation) % selectedRing.orderedIds.length)
-    effectiveAngles.set(id, base + delta)
-  }
-
-  // Step 2: rotate every other ring to align ancestors/descendants with the selected element.
-  // Inner rings (< selectedTier): rotate so the ancestor of the selected element points
-  //   at TARGET_ANGLE — i.e. the same direction as the selected node.
-  // Outer rings (> selectedTier): rotate toward their parents (which are already rotated).
-  const maxTier = Math.max(...rings.keys())
-
-  // Build the ancestor chain of the selected element (one per tier)
-  const ancestorAtTier = new Map<number, string>()
-  let current = selectedId
-  while (true) {
-    const parents = [...(_allParents.get(current) ?? [])]
-    if (parents.length === 0) break
-    // Pick the parent with the lowest tier (most direct ancestor chain toward PM)
-    let bestParent = parents[0]
-    let bestTier = tiers.get(parents[0]) ?? 99
-    for (const p of parents.slice(1)) {
-      const pt = tiers.get(p) ?? 99
-      if (pt < bestTier) { bestTier = pt; bestParent = p }
-    }
-    if (bestTier >= (tiers.get(current) ?? 99)) break // avoid cycles
-    ancestorAtTier.set(bestTier, bestParent)
-    current = bestParent
-  }
-
-  for (let t = selectedTier - 1; t >= 1; t--) {
-    const ring = rings.get(t)
-    if (!ring) continue
-    const ancestorId = ancestorAtTier.get(t)
-    applyRotationTowardTarget(ring, ancestorId ?? null, TARGET_ANGLE, effectiveAngles, rotationOffsets)
-  }
-  for (let t = selectedTier + 1; t <= maxTier; t++) {
-    const ring = rings.get(t)
-    if (!ring) continue
-    applyBestRotation(ring, effectiveAngles, rotationOffsets)
-  }
-
-  // Step 3: build final position map
-  const positions = new Map<string, { x: number; y: number }>()
-  positions.set('pm', { x: 0, y: 0 })
-  for (const [tier, ring] of rings) {
-    const offset = rotationOffsets.get(tier) ?? 0
-    for (let i = 0; i < ring.orderedIds.length; i++) {
-      const id = ring.orderedIds[i]
-      const angle = ring.step * ((i + ring.baseRotation) % ring.orderedIds.length) + offset
-      positions.set(id, { x: Math.cos(angle) * ring.radius, y: Math.sin(angle) * ring.radius })
+  // A linked node normally stays on its own ring. Where that would put a parent level with or
+  // below its child, it moves to the half-ring in between for as long as the selection lasts.
+  const levels = new Map([selectedId, ...ancestors, ...children].map(id => [id, tiers.get(id)!]))
+  for (let pass = 0, changed = true; changed && pass < 10; pass++) {
+    changed = false
+    for (const id of ancestors) {
+      if (id === 'pm') continue
+      for (const cid of _allChildren.get(id) ?? []) {
+        if (cid !== selectedId && !ancestors.includes(cid)) continue
+        const limit = Math.max(0.5, (levels.get(cid) ?? Infinity) - 0.5)
+        if (levels.get(id)! > limit) { levels.set(id, limit); changed = true }
+      }
     }
   }
-
-  return { positions, ringDeltas: rotationOffsets }
-}
-
-// Rotate an inner ring so that a specific node (the ancestor of the selected element)
-// ends up at targetAngle. If no specific ancestor is known, fall back to no rotation.
-function applyRotationTowardTarget(
-  ring: RingData,
-  ancestorId: string | null,
-  targetAngle: number,
-  effectiveAngles: Map<string, number>,
-  rotationOffsets: Map<number, number>,
-) {
-  const { orderedIds, step, baseRotation } = ring
-  const n = orderedIds.length
-  if (n === 0) return
-
-  if (ancestorId === null || !orderedIds.includes(ancestorId)) {
-    rotationOffsets.set(ring.tier, 0)
-    return
+  for (const id of children) {
+    if (levels.get(id)! <= selectedTier) levels.set(id, selectedTier + 0.5)
   }
 
-  const idx = orderedIds.indexOf(ancestorId)
-  const baseAngle = step * ((idx + baseRotation) % n)
-  let delta = normaliseAngle(targetAngle - baseAngle)
-  if (delta > Math.PI) delta -= 2 * Math.PI
+  const byLevel = new Map<number, string[]>()
+  for (const [id, level] of levels) byLevel.set(level, [...(byLevel.get(level) ?? []), id])
+  const sortedLevels = [...byLevel.keys()].sort((a, b) => a - b)
 
-  rotationOffsets.set(ring.tier, delta)
+  // Camera: the whole chain from top to bottom, with the selected node centred horizontally
+  const top = ringRadius(sortedLevels[0])
+  const bottom = ringRadius(sortedLevels[sortedLevels.length - 1])
+  const usableHeight = Math.max(100, viewport.height - FOCUS_MARGIN.top - FOCUS_MARGIN.bottom)
+  const zoom = Math.min(MAX_FOCUS_ZOOM, Math.max(0.2, usableHeight / Math.max(1, bottom - top)))
+  const centre = { x: 0, y: (top + bottom) / 2 + (FOCUS_MARGIN.bottom - FOCUS_MARGIN.top) / 2 / zoom }
+  const halfWidth = Math.max(60, viewport.width / 2 - Math.min(FOCUS_MARGIN.side, viewport.width / 8)) / zoom
 
-  for (let i = 0; i < n; i++) {
-    const id = orderedIds[i]
-    const angle = step * ((i + baseRotation) % n) + delta
-    effectiveAngles.set(id, angle)
+  // Linked nodes, from the inside out so that each ring can follow the order of the one above
+  const mainLine = new Set(getBreadcrumb(selectedId).map(el => el.id))
+  const baseAngles = new Map([...places].map(([id, p]) => [id, p.angle]))
+  const halfSpans = new Map<number, number>()
+  for (const level of sortedLevels) {
+    const ids = byLevel.get(level)!
+    const radius = ringRadius(level)
+    if (radius === 0) continue // the PM
+
+    const sortKey = (id: string) => {
+      const above = [...(_allParents.get(id) ?? [])].filter(pid => pid !== 'pm' && levels.has(pid) && halfSpans.has(levels.get(pid)!))
+      return above.length ? above.reduce((sum, pid) => sum + places.get(pid)!.angle, 0) / above.length : DOWN
+    }
+    // Grouped by type in legend order, left to right (angles at the bottom of a ring run right to left)
+    const keys = new Map(ids.map(id => [id, sortKey(id)]))
+    ids.sort((a, b) => typeRank(b) - typeRank(a) || keys.get(a)! - keys.get(b)! || normaliseAngle(baseAngles.get(a)!) - normaliseAngle(baseAngles.get(b)!))
+    // On the innermost ring nothing above sets the order: put the main line in the middle
+    const main = ids.findIndex(id => mainLine.has(id))
+    if (main >= 0 && new Set(keys.values()).size === 1) {
+      const [id] = ids.splice(main, 1)
+      ids.splice(Math.floor(ids.length / 2), 0, id)
+    }
+
+    let reach = radius > halfWidth ? Math.min(MAX_HALF_SPAN, Math.asin(halfWidth / radius)) : MAX_HALF_SPAN
+    if (top > 0) reach = Math.min(reach, Math.max(0.7, Math.acos(top / radius))) // don't climb out of view
+
+    // The line from minister to department to body runs down the centre. Put that ring's member
+    // of the main line exactly on it, and move any other ancestor (a permanent secretary or
+    // chair, say) aside so the line doesn't pass through it. Half-rings step right and whole
+    // rings left, so that lines from off-centre ministers miss the officials below them too.
+    const middle = (ids.length - 1) / 2
+    const mainIndex = ids.findIndex(id => mainLine.has(id))
+    let shift = 0 // in steps along the ring
+    if (mainIndex >= 0 && Math.abs(mainIndex - middle) < 1) shift = middle - mainIndex
+    else if (level < selectedTier && ids.length % 2 === 1) shift = (ids.length === 1 ? 1 : 0.5) * (Number.isInteger(level) ? 1 : -1)
+
+    const steps = ids.length - 1 + 2 * Math.abs(shift)
+    const preferred = (ids.length === 1 ? SIDESTEP : LINKED_SPACING) / zoom / radius
+    const spacing = steps > 0 ? Math.min(preferred, (2 * reach) / steps) : 0
+    halfSpans.set(level, (spacing * steps) / 2)
+    ids.forEach((id, i) => places.set(id, { angle: DOWN + (i - middle + shift) * spacing, radius }))
   }
+
+  // Everything else keeps its order around the ring, leaving the linked part clear
+  for (const ring of rings.values()) {
+    const { orderedIds, radius, tier } = ring
+    const others = orderedIds.filter(id => !levels.has(id))
+    if (others.length === 0) continue
+    const halfSpan = halfSpans.get(tier)
+    const clear = Math.max(MIN_CLEAR_HALF_ANGLE, (halfSpan ?? 0) + 60 / radius)
+    // Start from the node that follows the gap, so that the ring moves as little as possible
+    const anchor = orderedIds.find(id => id === selectedId) ?? orderedIds.find(id => levels.get(id) === tier)
+    const from = anchor ? baseAngles.get(anchor)! : DOWN
+    others.sort((a, b) => normaliseAngle(baseAngles.get(a)! - from) - normaliseAngle(baseAngles.get(b)! - from))
+    const step = (2 * (Math.PI - clear)) / Math.max(1, others.length - 1)
+    others.forEach((id, i) => places.set(id, { angle: DOWN + clear + i * step, radius }))
+  }
+
+  return { places, camera: { zoom, centre } }
 }
 
 // ── Labels ───────────────────────────────────────────────────────────────────
@@ -379,59 +411,6 @@ const landmarkIds = [
 
 const DEFAULT_ZOOM = 0.35
 const MAX_FOCUS_ZOOM = 1.1
-
-function applyBestRotation(
-  ring: RingData,
-  effectiveAngles: Map<string, number>,
-  rotationOffsets: Map<number, number>,
-) {
-  const { orderedIds, step, baseRotation } = ring
-  const n = orderedIds.length
-  if (n === 0) return
-
-  // For each node, get the mean angle of its parents' effective positions
-  const targetAngles = orderedIds.map(id => {
-    const parentAngles: number[] = []
-    for (const pid of (_allParents.get(id) ?? [])) {
-      if (effectiveAngles.has(pid)) parentAngles.push(effectiveAngles.get(pid)!)
-    }
-    return parentAngles.length > 0 ? meanAngle(parentAngles) : null
-  })
-
-  // If no node on this ring has a parent with a known angle, leave the ring unchanged
-  if (targetAngles.every(a => a === null)) {
-    rotationOffsets.set(ring.tier, 0)
-    return
-  }
-
-  // Find continuous rotation offset (not just integer steps) that minimises cost.
-  // We only try n candidate offsets (shifting by one slot each time) — sufficient
-  // because the inter-node spacing is fixed.
-  let bestDelta = 0
-  let bestCost = Infinity
-  for (let r = 0; r < n; r++) {
-    const candidateDelta = step * r
-    let cost = 0
-    for (let i = 0; i < n; i++) {
-      const target = targetAngles[i]
-      if (target === null) continue
-      const placed = normaliseAngle(step * ((i + baseRotation) % n) + candidateDelta)
-      let diff = Math.abs(normaliseAngle(placed) - normaliseAngle(target))
-      if (diff > Math.PI) diff = 2 * Math.PI - diff
-      cost += diff
-    }
-    if (cost < bestCost) { bestCost = cost; bestDelta = candidateDelta }
-  }
-
-  rotationOffsets.set(ring.tier, bestDelta)
-
-  // Update effective angles so downstream rings see the rotated positions
-  for (let i = 0; i < n; i++) {
-    const id = orderedIds[i]
-    const angle = normaliseAngle(step * ((i + baseRotation) % n) + bestDelta)
-    effectiveAngles.set(id, angle)
-  }
-}
 
 export default function FullView({ onSelectElement, onDeselect, onReset, selectedElementId, previewedElementId, darkMode, highlightIds, jurisdictionIds, isMobile }: FullViewProps) {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -452,14 +431,14 @@ export default function FullView({ onSelectElement, onDeselect, onReset, selecte
   // Current ring data — module-level by default, replaced with filtered data when jurisdiction is active
   const currentTierMapRef = useRef<Map<string, number>>(tierMap)
   const currentRingDataRef = useRef<Map<number, RingData>>(ringData)
-  const currentNodeAnglesRef = useRef<Map<string, number>>(baseNodeAngles)
   const labelCanvasRef = useRef<HTMLCanvasElement>(null)
   // IDs to label in priority order; null = landmarks (PM and departments)
   const labelIdsRef = useRef<string[] | null>(null)
   const darkModeRef = useRef(darkMode)
   const selectedElementIdRef = useRef(selectedElementId)
   const viewportSizeRef = useRef({ width: 0, height: 0 })
-  const cameraMoveRef = useRef<{ id: string; positions?: Map<string, { x: number; y: number }>; endsAt: number } | null>(null)
+  const movementRef = useRef({ frame: 0, endsAt: 0 }) // the ring movement in progress, if any
+  const resizeTimerRef = useRef(0)
 
   const drawLabels = useCallback(() => {
     const cy = cyRef.current
@@ -485,103 +464,66 @@ export default function FullView({ onSelectElement, onDeselect, onReset, selecte
     if (width) viewportSizeRef.current = { width, height }
   }, [])
 
-  // Move the camera to frame the selected node with its parents and children.
-  // `positions` are where nodes will end up once any ring rotation finishes.
-  const focusCamera = useCallback((cy: cytoscape.Core, id: string, positions?: Map<string, { x: number; y: number }>, duration = 600) => {
-    if (!cy.getElementById(id).length) return
-    cy.stop()
-    syncViewportSize(cy) // the details pane may have just opened
-    cameraMoveRef.current = { id, positions, endsAt: performance.now() + duration }
-
-    const at = (nid: string) => positions?.get(nid) ?? cy.getElementById(nid).position()
-    const selected = at(id)
-    const family = [selected, ...[...(_allParents.get(id) ?? []), ...(_allChildren.get(id) ?? [])]
-      .filter(nid => cy.getElementById(nid).length)
-      .map(at)]
-    const xs = family.map(p => p.x)
-    const ys = family.map(p => p.y)
-    const [x1, x2, y1, y2] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
-
-    const margin = Math.min(90, cy.width() / 5) // screen px, leaves room for labels and the toolbar
-    const width = cy.width() - 2 * margin
-    const height = cy.height() - 2 * margin
-    const fitZoom = Math.min(width / Math.max(1, x2 - x1), height / Math.max(1, y2 - y1))
-    const zoom = Math.min(MAX_FOCUS_ZOOM, Math.max(DEFAULT_ZOOM, fitZoom))
-
-    // Centre the family; if it's too spread out to fit, keep the selected node in view
-    const clampTo = (centre: number, target: number, reach: number) => Math.min(target + reach, Math.max(target - reach, centre))
-    const cx = clampTo((x1 + x2) / 2, selected.x, width / 2 / zoom)
-    const cy_ = clampTo((y1 + y2) / 2, selected.y, height / 2 / zoom)
-    cy.animate(
-      { zoom, pan: { x: cy.width() / 2 - cx * zoom, y: cy.height() / 2 - cy_ * zoom } },
-      { duration, easing: 'ease-in-out-quad' },
-    )
-  }, [syncViewportSize])
-
-  // Animate all nodes in a ring by rotating them along their arc.
-  // Uses requestAnimationFrame-based interpolation so nodes arc around the centre.
-  const animateRingRotation = useCallback((
-    _cy: cytoscape.Core,
-    idsAndDeltas: Array<{ id: string; fromAngle: number; toAngle: number; radius: number; node: cytoscape.NodeSingular }>,
-    duration: number,
-  ) => {
-    const ease = (t: number) => t * t * (3 - 2 * t)
+  // Move nodes to new places along the arcs of their rings
+  const moveNodes = useCallback((cy: cytoscape.Core, places: Map<string, Polar>, duration: number) => {
+    cancelAnimationFrame(movementRef.current.frame)
     const start = performance.now()
+    movementRef.current.endsAt = start + duration
 
-    // Compute shortest-arc deltas once
-    const moves = idsAndDeltas.map(({ fromAngle, toAngle, radius, node }) => {
-      let delta = normaliseAngle(toAngle - fromAngle)
-      if (delta > Math.PI) delta -= 2 * Math.PI
-      return { node, fromAngle, delta, radius }
+    const moves: Array<{ node: cytoscape.NodeSingular; from: Polar; turn: number; to: Polar }> = []
+    cy.nodes().forEach(node => {
+      const to = places.get(node.id())
+      if (!to) return
+      const { x, y } = node.position()
+      const radius = Math.hypot(x, y)
+      const from = { angle: radius > 1 ? Math.atan2(y, x) : to.angle, radius }
+      let turn = normaliseAngle(to.angle - from.angle) // the shorter way round
+      if (turn > Math.PI) turn -= 2 * Math.PI
+      if (Math.abs(turn) * radius > 0.1 || Math.abs(to.radius - radius) > 0.1) moves.push({ node, from, turn, to })
     })
 
-    function step(now: number) {
-      const elapsed = now - start
-      const progress = Math.min(elapsed / duration, 1)
-      const t = ease(progress)
-
-      for (const { node, fromAngle, delta, radius } of moves) {
-        if (!node.length) continue
-        const angle = fromAngle + delta * t
-        node.position({ x: Math.cos(angle) * radius, y: Math.sin(angle) * radius })
-      }
-
-      if (progress < 1) {
-        requestAnimationFrame(step)
-      }
+    const step = (now: number) => {
+      const progress = duration > 0 ? Math.min(Math.max(0, now - start) / duration, 1) : 1
+      const t = progress * progress * (3 - 2 * progress)
+      cy.batch(() => {
+        for (const { node, from, turn, to } of moves) {
+          const angle = from.angle + turn * t
+          const radius = from.radius + (to.radius - from.radius) * t
+          node.position({ x: Math.cos(angle) * radius, y: Math.sin(angle) * radius })
+        }
+      })
+      if (progress < 1) movementRef.current.frame = requestAnimationFrame(step)
     }
-
-    requestAnimationFrame(step)
+    movementRef.current.frame = requestAnimationFrame(step)
   }, [])
+
+  // Lay the rings out around an element and frame it with its relations, or with null return
+  // them to their regular places. `overview` also takes the camera back to the whole chart.
+  const arrange = useCallback((cy: cytoscape.Core, id: string | null, { duration = 600, overview = false } = {}) => {
+    window.clearTimeout(resizeTimerRef.current)
+    syncViewportSize(cy) // the details pane may have just opened or closed
+    const rings = currentRingDataRef.current
+    const around = id && cy.getElementById(id).length
+      ? arrangeAround(id, currentTierMapRef.current, rings, { width: cy.width(), height: cy.height() })
+      : null
+    moveNodes(cy, around?.places ?? basePlaces(rings), duration)
+
+    const camera = around?.camera ?? (overview ? { zoom: DEFAULT_ZOOM, centre: { x: 0, y: 0 } } : null)
+    if (!camera) return
+    const { zoom, centre } = camera
+    cy.stop()
+    cy.animate(
+      { zoom, pan: { x: cy.width() / 2 - centre.x * zoom, y: cy.height() / 2 - centre.y * zoom } },
+      { duration, easing: 'ease-in-out-quad' },
+    )
+  }, [moveNodes, syncViewportSize])
 
   const handleReCentre = () => {
     const cy = cyRef.current
     if (!cy) return
-    cameraMoveRef.current = null
-    // Rotate every ring back to its base rotation
-    const moves: Array<{ id: string; fromAngle: number; toAngle: number; radius: number; node: cytoscape.NodeSingular }> = []
-    for (const ring of ringData.values()) {
-      for (let i = 0; i < ring.orderedIds.length; i++) {
-        const id = ring.orderedIds[i]
-        const node = cy.getElementById(id)
-        if (!node.length) continue
-        const toAngle = ring.step * ((i + ring.baseRotation) % ring.orderedIds.length)
-        const pos = node.position()
-        const fromAngle = Math.atan2(pos.y, pos.x)
-        moves.push({ id, fromAngle, toAngle, radius: ring.radius, node })
-      }
-    }
-    animateRingRotation(cy, moves, 500)
-    setTimeout(() => {
-      const c = cyRef.current
-      if (!c) return
-      const pmNode = c.getElementById('pm')
-      if (pmNode.length) {
-        c.animate({ center: { eles: pmNode }, zoom: DEFAULT_ZOOM } as any, { duration: 300 })
-      }
-    }, 520)
     pinnedIdRef.current = null
     highlightNode(cy, null, false)
+    arrange(cy, null, { overview: true })
     onDeselect()
     onReset?.()
   }
@@ -593,36 +535,6 @@ export default function FullView({ onSelectElement, onDeselect, onReset, selecte
     onSelectElement(pick.id)
   }
 
-  const rotateToSelection = useCallback((cy: cytoscape.Core, selectedId: string) => {
-    // Skip group nodes and anything not rendered in the graph
-    if (!cy.getElementById(selectedId).length) return
-    const tiers = currentTierMapRef.current
-    const rings = currentRingDataRef.current
-    const angles = currentNodeAnglesRef.current
-    const result = computeRotatedPositions(selectedId, tiers, angles, rings)
-    focusCamera(cy, selectedId, result?.positions)
-    if (!result) return
-
-    const { ringDeltas } = result
-
-    // For each ring, animate its nodes along the arc by the ring's delta angle
-    const moves: Array<{ id: string; fromAngle: number; toAngle: number; radius: number; node: cytoscape.NodeSingular }> = []
-    for (const [tier, delta] of ringDeltas) {
-      const ring = rings.get(tier)
-      if (!ring || Math.abs(delta) < 0.001) continue
-      for (let i = 0; i < ring.orderedIds.length; i++) {
-        const id = ring.orderedIds[i]
-        const node = cy.getElementById(id)
-        if (!node.length) continue
-        const baseAngle = ring.step * ((i + ring.baseRotation) % ring.orderedIds.length)
-        const fromAngle = Math.atan2(node.position().y, node.position().x)
-        const toAngle = baseAngle + delta
-        moves.push({ id, fromAngle, toAngle, radius: ring.radius, node })
-      }
-    }
-    animateRingRotation(cy, moves, 600)
-  }, [animateRingRotation, focusCamera])
-
   const highlightNode = useCallback((cy: cytoscape.Core, hoveredId: string | null, _pinned: boolean) => {
     if (!hoveredId) {
       // Restore everything
@@ -632,23 +544,10 @@ export default function FullView({ onSelectElement, onDeselect, onReset, selecte
       return
     }
 
-    // Collect nodes to highlight: hovered + full ancestor chain + direct children
-    const highlight = new Set<string>([hoveredId])
-
-    // BFS upward through all ancestors
-    const ancestorQueue = [...(_allParents.get(hoveredId) ?? [])]
-    while (ancestorQueue.length > 0) {
-      const pid = ancestorQueue.shift()!
-      if (!govElements[pid] || highlight.has(pid)) continue
-      highlight.add(pid)
-      ;(_allParents.get(pid) ?? new Set()).forEach(gid => {
-        if (!highlight.has(gid)) ancestorQueue.push(gid)
-      })
-    }
-
-    // Direct children only (not grandchildren — keeps the view readable)
-    ;(_allChildren.get(hoveredId) ?? new Set()).forEach(cid => { if (govElements[cid]) highlight.add(cid) })
-
+    // Highlight the node, its full ancestor chain and its direct children
+    // (not grandchildren — keeps the view readable)
+    const { ancestors, children } = getLinked(hoveredId)
+    const highlight = new Set<string>([hoveredId, ...ancestors, ...children])
     labelIdsRef.current = [...highlight]
 
     const previewedId = previewedElementIdRef.current
@@ -839,11 +738,17 @@ export default function FullView({ onSelectElement, onDeselect, onReset, selecte
     viewportSizeRef.current = { width: cyRef.current.width(), height: cyRef.current.height() }
     const resizeObserver = new ResizeObserver(() => {
       if (!cyRef.current) return
-      const move = cameraMoveRef.current
-      const remaining = move ? move.endsAt - performance.now() : 0
-      // A pane changed while the camera was moving: re-aim for the new size
-      if (move && remaining > 0) focusCamera(cyRef.current, move.id, move.positions, remaining)
-      else syncViewportSize(cyRef.current)
+      const cy = cyRef.current
+      syncViewportSize(cy)
+      // The arrangement depends on the space available, so fit it again once the size settles
+      const id = selectedElementIdRef.current
+      if (id) {
+        window.clearTimeout(resizeTimerRef.current)
+        const remaining = movementRef.current.endsAt - performance.now()
+        resizeTimerRef.current = window.setTimeout(() => {
+          if (cyRef.current && selectedElementIdRef.current === id) arrange(cyRef.current, id, { duration: Math.max(250, remaining) })
+        }, 80)
+      }
       drawLabels()
     })
     resizeObserver.observe(containerRef.current)
@@ -875,7 +780,7 @@ export default function FullView({ onSelectElement, onDeselect, onReset, selecte
       tooltipActiveRef.current = false
     })
 
-    // Tap: on mobile, just preview (chip shows name); on desktop, select + pin + rotate
+    // Tap: on mobile, just preview (chip shows name); on desktop, select + pin + arrange
     cyRef.current.on('tap', 'node', (event: any) => {
       const cy = cyRef.current
       if (!cy) return
@@ -886,27 +791,30 @@ export default function FullView({ onSelectElement, onDeselect, onReset, selecte
         pinnedIdRef.current = hid
         searchActiveRef.current = false
         highlightNode(cy, hid, true)
-        onSelectElement(hid) // rotation and camera follow from the selectedElementId effect
+        onSelectElement(hid) // arrangement and camera follow from the selectedElementId effect
       }
     })
 
-    // Click on background: unpin
+    // Click on background: deselect, which returns the rings to their regular places
     cyRef.current.on('tap', (event: any) => {
       if (event.target === cyRef.current) {
         pinnedIdRef.current = null
         searchActiveRef.current = highlightIdsRef.current !== null
         restoreHighlight(cyRef.current!)
+        onDeselect()
       }
     })
 
     return () => {
       resizeObserver.disconnect()
+      window.clearTimeout(resizeTimerRef.current)
+      cancelAnimationFrame(movementRef.current.frame)
       if (cyRef.current) {
         cyRef.current.destroy()
         cyRef.current = null
       }
     }
-  }, [onSelectElement, highlightNode, restoreHighlight, syncViewportSize, focusCamera, drawLabels])
+  }, [onSelectElement, onDeselect, highlightNode, restoreHighlight, syncViewportSize, arrange, drawLabels])
 
   // Update edge and label colours when dark mode toggles
   useEffect(() => {
@@ -956,14 +864,11 @@ export default function FullView({ onSelectElement, onDeselect, onReset, selecte
     const cy = cyRef.current
     if (!cy) return
 
-    // If something is still selected, lay the rings out around it and keep the camera on it
-    const rotatedForSelection = (c: cytoscape.Core) => {
-      const id = selectedElementIdRef.current
-      if (!id || !c.getElementById(id).length) return undefined
-      const positions = computeRotatedPositions(id, currentTierMapRef.current, currentNodeAnglesRef.current, currentRingDataRef.current)?.positions
-      focusCamera(c, id, positions)
-      return positions
-    }
+    // Lay out the new set of rings, around the selection if there still is one.
+    // Re-added nodes need a tick before they can be moved.
+    const layOut = () => setTimeout(() => {
+      if (cyRef.current) arrange(cyRef.current, selectedElementIdRef.current, { duration: 350 })
+    }, 0)
 
     // Restore any previously removed nodes before computing the new layout
     if (removedElementsRef.current) {
@@ -975,17 +880,7 @@ export default function FullView({ onSelectElement, onDeselect, onReset, selecte
       jurisdictionActiveRef.current = false
       currentTierMapRef.current = tierMap
       currentRingDataRef.current = ringData
-      currentNodeAnglesRef.current = baseNodeAngles
-      // Use the pre-built module-level positions directly
-      setTimeout(() => {
-        const c = cyRef.current
-        if (!c) return
-        const rotated = rotatedForSelection(c)
-        c.nodes().forEach((n: any) => {
-          const pos = (rotated ?? nodePositions).get(n.id())
-          if (pos) n.animate({ position: pos, duration: 350, easing: 'ease-in-out-quad' } as any)
-        })
-      }, 0)
+      layOut()
       return
     }
 
@@ -998,22 +893,12 @@ export default function FullView({ onSelectElement, onDeselect, onReset, selecte
 
     // Recompute ring layout for the remaining subset
     const filteredTiers = computeTiers(idSet)
-    const { positions: filteredPositions, nodeAngles: filteredAngles, rings: filteredRings } = buildPositions(filteredTiers)
+    const { rings: filteredRings } = buildPositions(filteredTiers)
 
-    // Store filtered ring data so rotateToSelection uses the correct layout
+    // Store filtered ring data so arrange uses the correct layout
     currentTierMapRef.current = filteredTiers
     currentRingDataRef.current = filteredRings
-    currentNodeAnglesRef.current = filteredAngles
-
-    setTimeout(() => {
-      const c = cyRef.current
-      if (!c) return
-      const rotated = rotatedForSelection(c)
-      c.nodes().forEach((n: any) => {
-        const pos = (rotated ?? filteredPositions).get(n.id())
-        if (pos) n.animate({ position: pos, duration: 350, easing: 'ease-in-out-quad' } as any)
-      })
-    }, 0)
+    layOut()
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jurisdictionIds])
@@ -1037,7 +922,7 @@ export default function FullView({ onSelectElement, onDeselect, onReset, selecte
     restoreHighlight(cy)
   }, [previewedElementId, selectedElementId, restoreHighlight])
 
-  // When selectedElementId changes, update selection indicator and pin/rotate
+  // When selectedElementId changes, update the selection indicator and arrange the rings
   useEffect(() => {
     const cy = cyRef.current
     if (!cy) return
@@ -1047,14 +932,15 @@ export default function FullView({ onSelectElement, onDeselect, onReset, selecte
       cy.getElementById(prevSelectedIdRef.current).removeClass('fv-selected')
     }
 
-    if (!selectedElementId) {
+    // Nothing selected, or something the chart doesn't show (a group)
+    if (!selectedElementId || !cy.getElementById(selectedElementId).length) {
+      if (prevSelectedIdRef.current) arrange(cy, null, { overview: true })
       prevSelectedIdRef.current = null
       pinnedIdRef.current = null
       searchActiveRef.current = highlightIdsRef.current !== null
       restoreHighlight(cy)
       return
     }
-    if (!cy.getElementById(selectedElementId).length) return
 
     // Apply selection indicator
     cy.getElementById(selectedElementId).addClass('fv-selected')
@@ -1063,8 +949,8 @@ export default function FullView({ onSelectElement, onDeselect, onReset, selecte
     pinnedIdRef.current = selectedElementId
     searchActiveRef.current = false
     highlightNode(cy, selectedElementId, true)
-    rotateToSelection(cy, selectedElementId)
-  }, [selectedElementId, highlightNode, restoreHighlight, rotateToSelection])
+    arrange(cy, selectedElementId)
+  }, [selectedElementId, highlightNode, restoreHighlight, arrange])
 
   const handleMouseMove = (e: React.MouseEvent) => {
     if (tooltipActiveRef.current && tooltipRef.current) {
