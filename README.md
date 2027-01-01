@@ -158,7 +158,7 @@ Filtering by a territory shows all elements whose remit covers it — e.g. filte
 
 ## Tech Stack
 
-- **React 18** + **TypeScript** via **Vite 5**
+- **React 19** + **TypeScript** via **Vite 8**
 - **Cytoscape.js** — network graph (both focus and radial views)
 - **Recharts** — budget and staff donut charts
 - **CSS3** — component-scoped styling with CSS custom property-based dark mode

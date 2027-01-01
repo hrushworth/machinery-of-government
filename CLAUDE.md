@@ -12,9 +12,10 @@ A React + TypeScript + Vite single-page app for exploring the structure of UK ce
 
 ## Tech stack
 
-- **React 18** with functional components and hooks only
+- **React 19** with functional components and hooks only
 - **TypeScript** (strict mode)
-- **Vite** for build (`npm run build`, `npm run dev`)
+- **Vite 8** for build (`npm run build`, `npm run dev`); needs Node 22.12+, `.nvmrc` pins 26
+- **xlsx** (OSCAR import script only) installs from cdn.sheetjs.com, not npm: the npm copy is abandoned with known vulnerabilities, so `npm outdated` will not report new versions
 - **Cytoscape.js** for graph visualisations (`src/components/FullView.tsx`, `src/components/GravityView.tsx`)
 - **cytoscape-cola** for force-directed layout (GravityView) — types declared in `src/cytoscape-cola.d.ts`
 - **Recharts** for budget/staffing charts

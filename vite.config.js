@@ -7,12 +7,14 @@ export default defineConfig({
         open: true,
     },
     build: {
-        rollupOptions: {
+        rolldownOptions: {
             output: {
-                manualChunks: {
-                    'vendor-react': ['react', 'react-dom'],
-                    'vendor-cytoscape': ['cytoscape'],
-                    'vendor-recharts': ['recharts'],
+                codeSplitting: {
+                    groups: [
+                        { name: 'vendor-react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+                        { name: 'vendor-cytoscape', test: /node_modules[\\/]cytoscape[\\/]/ },
+                        { name: 'vendor-recharts', test: /node_modules[\\/]recharts[\\/]/ },
+                    ],
                 },
             },
         },
