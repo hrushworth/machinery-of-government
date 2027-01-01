@@ -140,6 +140,16 @@ export default function SearchPane({ onSelectElement, onClose, onResultsChange }
             value={query}
             onChange={e => setQuery(e.target.value)}
           />
+          {query && (
+            <button
+              type="button"
+              className="search-input-clear"
+              onClick={() => { setQuery(''); inputRef.current?.focus() }}
+              aria-label="Clear search text"
+            >
+              ✕
+            </button>
+          )}
         </div>
       </div>
 
