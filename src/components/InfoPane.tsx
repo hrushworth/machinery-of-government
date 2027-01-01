@@ -28,7 +28,7 @@ export default function InfoPane({ onClose }: InfoPaneProps) {
           <dd>Shows the selected element at the centre, with its parents, grandparents, children, and grandchildren arranged radially. Click any node to re-focus the chart on it. Click <strong>⊞ Full</strong> to return to full view.</dd>
 
           <dt>Dark / Light mode</dt>
-          <dd>Toggle between light and dark appearances using the <strong>☾</strong> / <strong>☀</strong> button in the chart toolbar (or the moon icon in the mobile navigation bar).</dd>
+          <dd>Follows your device's light or dark setting. To change it for this visit, use the <strong>☾</strong> / <strong>☀</strong> button in the chart toolbar (or the moon icon in the mobile navigation bar).</dd>
 
           <dt>Legend</dt>
           <dd>Click <strong>☰ Legend</strong> in the chart toolbar to show or hide the key. The legend is visible on desktop only; on mobile, use <strong>Categories</strong> in the navigation bar instead. In full view the Groups section is hidden, as group nodes only appear in focus view.</dd>
@@ -50,6 +50,12 @@ export default function InfoPane({ onClose }: InfoPaneProps) {
           <dt>Navigate relationships</dt>
           <dd>Click any parent or child entry in the element pane to jump to that element and re-centre the chart around it.</dd>
 
+          <dt>Breadcrumb</dt>
+          <dd>The links above an element's name show one route up to the Prime Minister. Click any of them to move up. Some elements have other parents too, which are listed on the Info tab.</dd>
+
+          <dt>Share or go back</dt>
+          <dd>The address bar always describes what you are looking at — element, tab, view and territory — so you can copy it to share or bookmark. Your browser's Back and Forward buttons step through what you have viewed.</dd>
+
           <dt>Pan the chart</dt>
           <dd>Click and drag on the background.</dd>
 
@@ -60,7 +66,7 @@ export default function InfoPane({ onClose }: InfoPaneProps) {
           <dd>Click the <strong>↺</strong> button (top-right of the chart) to reset the layout, re-centre on the PM, clear the current selection, and clear any active jurisdiction filter.</dd>
 
           <dt>Search</dt>
-          <dd>Click <strong>Search</strong> in the header to open a search panel. Search by name, or filter by one or more tags. In full view, matching elements are highlighted across the whole network with connections between them shown.</dd>
+          <dd>Click <strong>Search</strong> in the header, or press <strong>/</strong>, to open a search panel. Search by name, abbreviation, former name, office holder or topic (e.g. "HMT" or "driving licence"), and filter by category or tag. The best match comes first: press Enter to open it, or use the arrow keys to move through the results. In full view, matching elements are highlighted across the whole network with connections between them shown.</dd>
 
           <dt>Browse by category</dt>
           <dd>Click the category badge (e.g. "Ministerial Department") on any element to see all elements of that type.</dd>

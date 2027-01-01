@@ -1,7 +1,9 @@
-import { useState, useRef, useCallback } from 'react'
+import { Fragment, useState, useRef, useCallback } from 'react'
 import { getElement, getConnectedElements, tagDefinitions } from '../data/elements'
 import { jurisdictionInfo } from '../data/jurisdictions'
 import { getElementColor } from '../utils/colors'
+import { getBreadcrumb } from '../utils/breadcrumb'
+import type { DetailTab as Tab } from '../utils/urlState'
 import { powerProfiles } from '../data/powers'
 import { budgetProfiles } from '../data/budgets'
 import { getStaffProfileSeries } from '../data/staffing'
@@ -12,10 +14,10 @@ import StaffTab from './StaffTab'
 import OrgTab from './OrgTab'
 import './ElementDetails.css'
 
-type Tab = 'info' | 'powers' | 'budget' | 'staff' | 'org'
-
 interface ElementDetailsProps {
   elementId: string
+  activeTab: Tab
+  onTabChange: (tab: Tab) => void
   onSelectElement: (id: string) => void
   onClose: () => void
   onOpenCategory: (category: string, subtype: string) => void
@@ -23,15 +25,14 @@ interface ElementDetailsProps {
   isMobile?: boolean
 }
 
-export default function ElementDetails({ elementId, onSelectElement, onClose, onOpenCategory, onOpenTag, isMobile }: ElementDetailsProps) {
-  const [activeTab, setActiveTab] = useState<Tab>('info')
+export default function ElementDetails({ elementId, activeTab, onTabChange, onSelectElement, onClose, onOpenCategory, onOpenTag, isMobile }: ElementDetailsProps) {
   const [collapsedSections, setCollapsedSections] = useState<Set<string>>(new Set())
   const [activePowerTypes, setActivePowerTypes] = useState<Set<string>>(new Set(['power', 'duty', 'function', 'responsibility']))
   const tabBarWrapperRef = useRef<HTMLDivElement>(null)
   const tabContentRef = useRef<HTMLDivElement>(null)
 
   const selectTab = useCallback((tab: Tab) => {
-    setActiveTab(tab)
+    onTabChange(tab)
     // If the pane is scrolled so the sticky tab bar is pinned over earlier content,
     // jump back so the newly selected tab starts at its top rather than mid-way down
     const wrapper = tabBarWrapperRef.current
@@ -41,7 +42,7 @@ export default function ElementDetails({ elementId, onSelectElement, onClose, on
     const gap = parseFloat(getComputedStyle(wrapper).marginBottom) || 0
     const overlap = content.getBoundingClientRect().top - (wrapper.getBoundingClientRect().bottom + gap)
     if (overlap < 0) scroller.scrollTop += overlap
-  }, [])
+  }, [onTabChange])
 
   const element = getElement(elementId)
   const connected = getConnectedElements(elementId)
@@ -507,8 +508,22 @@ export default function ElementDetails({ elementId, onSelectElement, onClose, on
     e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus()
   }
 
+  const breadcrumb = getBreadcrumb(elementId)
+
   return (
     <div className="element-details">
+      {breadcrumb.length > 0 && (
+        <nav className="element-breadcrumb" aria-label="Where this sits in government">
+          {breadcrumb.map((ancestor, i) => (
+            <Fragment key={ancestor.id}>
+              {i > 0 && <span className="element-breadcrumb-separator" aria-hidden="true">›</span>}
+              <button onClick={() => onSelectElement(ancestor.id)} title={ancestor.name}>
+                {ancestor.shortName ?? ancestor.name}
+              </button>
+            </Fragment>
+          ))}
+        </nav>
+      )}
       <div className="element-header">
         <div className="header-content">
           <h2>{element.name}</h2>

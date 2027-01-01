@@ -20,6 +20,10 @@ All gov elements live in `govElements` in `src/data/elements.ts`. The `GovElemen
   jurisdictions: ['uk'],          // optional; absent = ['uk']. See src/data/jurisdictions.ts
   id: 'id-slug',                  // must equal the record key, unique, kebab-case
   name: 'Full Official Name',
+  shortName?: string,             // short chart label (see Search and label text)
+  aliases?: string[],
+  formerNames?: string[],
+  topics?: string[],
   category: 'official' | 'department' | 'body' | 'group',
   subtype: ...,                   // must match category (below)
   description: '...',             // required; one or two sentences, factual
@@ -32,6 +36,15 @@ All gov elements live in `govElements` in `src/data/elements.ts`. The `GovElemen
   tags?: string[],                // ids from tagDefinitions
 }
 ```
+
+### Search and label text
+
+Name, ID, holder, role and description are always searched, so only add words they don't already contain.
+
+- `shortName`: a short plain-English label for the Radial chart (about 18 characters at most, e.g. `'Work & Pensions'`). Give one to every ministerial and non-ministerial department; other elements rarely need it.
+- `aliases`: abbreviations and everyday names in **current** use (`'MI5'`, `'HMT'`). Shown in search as "Also known as …".
+- `formerNames`: predecessor organisations and their abbreviations (`'BEIS'`). Shown as "Successor to …", so only list real predecessors. If functions were split, list the old name on each successor.
+- `topics`: everyday subjects a member of the public would link to the body (`'driving licence'`). Shown as "Related to: …". Keep to a handful, and put each on the body actually responsible.
 
 ### Category / subtype
 
@@ -69,6 +82,8 @@ Omit for UK-wide bodies. Otherwise list the real coverage (`england`, `england-w
 ## Updating / renaming / moving / removing
 
 - **Rename an ID**: grep the whole `src/` tree for the old ID (including quoted forms) and update every reference: `parentIds`/`secondaryParentIds` in elements.ts, keys and `elementId` fields in `staffing.ts`, `professions.ts`, `powers.ts`, `budgets*.ts`/`budgets-oscar.json`. If both old and new IDs already exist in a data file, merge history rather than duplicating years.
+- **Rename an organisation**: add the old name (and its abbreviation) to `formerNames`, move any outdated `aliases` there too, and review `shortName`. For a simple correction to a name, don't add a former name.
+- **Merge, split or abolish**: carry `formerNames` and `topics` over to whichever element(s) take on the functions.
 - **Change holder**: update `currentHolder` and `currentHolderSince` together.
 - **Remove**: also remove it from other elements' `parentIds`/`secondaryParentIds`, and decide with the user what happens to children and to its staffing/budget/powers data. Don't silently delete data.
 - **Machinery-of-government change** (a body moves department): change `parentIds`; consider whether staffing/budget history still applies.

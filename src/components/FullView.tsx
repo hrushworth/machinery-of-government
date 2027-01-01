@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useCallback } from 'react'
 import cytoscape from 'cytoscape'
 import { govElements } from '../data/elements'
 import { getElementColor } from '../utils/colors'
+import { drawGraphLabels, type GraphLabel } from '../utils/graphLabels'
 import './FullView.css'
 
 interface FullViewProps {
@@ -368,6 +369,17 @@ function applyRotationTowardTarget(
   }
 }
 
+// ── Labels ───────────────────────────────────────────────────────────────────
+// Landmarks shown when nothing is selected: the PM and departments, ministerial first
+const landmarkIds = [
+  'pm',
+  ...Object.values(govElements).filter(el => el.subtype === 'ministerial').map(el => el.id),
+  ...Object.values(govElements).filter(el => el.subtype === 'non-ministerial').map(el => el.id),
+]
+
+const DEFAULT_ZOOM = 0.35
+const MAX_FOCUS_ZOOM = 1.1
+
 function applyBestRotation(
   ring: RingData,
   effectiveAngles: Map<string, number>,
@@ -425,6 +437,8 @@ export default function FullView({ onSelectElement, onDeselect, onReset, selecte
   const containerRef = useRef<HTMLDivElement>(null)
   const cyRef = useRef<cytoscape.Core | null>(null)
   const pinnedIdRef = useRef<string | null>(null)
+  // True while the search matches are what the chart shows at rest (i.e. when nothing is hovered).
+  // Selecting an element hands over to that element until the search next changes.
   const searchActiveRef = useRef(false)
   const highlightIdsRef = useRef<string[] | null>(null)
   const tooltipRef = useRef<HTMLDivElement>(null)
@@ -439,6 +453,70 @@ export default function FullView({ onSelectElement, onDeselect, onReset, selecte
   const currentTierMapRef = useRef<Map<string, number>>(tierMap)
   const currentRingDataRef = useRef<Map<number, RingData>>(ringData)
   const currentNodeAnglesRef = useRef<Map<string, number>>(baseNodeAngles)
+  const labelCanvasRef = useRef<HTMLCanvasElement>(null)
+  // IDs to label in priority order; null = landmarks (PM and departments)
+  const labelIdsRef = useRef<string[] | null>(null)
+  const darkModeRef = useRef(darkMode)
+  const selectedElementIdRef = useRef(selectedElementId)
+  const viewportSizeRef = useRef({ width: 0, height: 0 })
+  const cameraMoveRef = useRef<{ id: string; positions?: Map<string, { x: number; y: number }>; endsAt: number } | null>(null)
+
+  const drawLabels = useCallback(() => {
+    const cy = cyRef.current
+    const canvas = labelCanvasRef.current
+    if (!cy || !canvas) return
+    const emphasised = [selectedElementIdRef.current, previewedElementIdRef.current].filter((id): id is string => !!id)
+    const ids = new Set([...emphasised, ...(labelIdsRef.current ?? landmarkIds)])
+    const labels: GraphLabel[] = [...ids].map(id => emphasised.includes(id)
+      ? { id, text: govElements[id]?.name ?? id, emphasis: true }
+      : { id, text: govElements[id]?.shortName ?? govElements[id]?.name ?? id })
+    drawGraphLabels(cy, canvas, labels, darkModeRef.current)
+  }, [])
+
+  // Keep the same point of the chart in the middle when side panes open, close or resize
+  const syncViewportSize = useCallback((cy: cytoscape.Core) => {
+    cy.resize()
+    const width = cy.width()
+    const height = cy.height()
+    const prev = viewportSizeRef.current
+    if (prev.width && width && (prev.width !== width || prev.height !== height)) {
+      cy.panBy({ x: (width - prev.width) / 2, y: (height - prev.height) / 2 })
+    }
+    if (width) viewportSizeRef.current = { width, height }
+  }, [])
+
+  // Move the camera to frame the selected node with its parents and children.
+  // `positions` are where nodes will end up once any ring rotation finishes.
+  const focusCamera = useCallback((cy: cytoscape.Core, id: string, positions?: Map<string, { x: number; y: number }>, duration = 600) => {
+    if (!cy.getElementById(id).length) return
+    cy.stop()
+    syncViewportSize(cy) // the details pane may have just opened
+    cameraMoveRef.current = { id, positions, endsAt: performance.now() + duration }
+
+    const at = (nid: string) => positions?.get(nid) ?? cy.getElementById(nid).position()
+    const selected = at(id)
+    const family = [selected, ...[...(_allParents.get(id) ?? []), ...(_allChildren.get(id) ?? [])]
+      .filter(nid => cy.getElementById(nid).length)
+      .map(at)]
+    const xs = family.map(p => p.x)
+    const ys = family.map(p => p.y)
+    const [x1, x2, y1, y2] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
+
+    const margin = Math.min(90, cy.width() / 5) // screen px, leaves room for labels and the toolbar
+    const width = cy.width() - 2 * margin
+    const height = cy.height() - 2 * margin
+    const fitZoom = Math.min(width / Math.max(1, x2 - x1), height / Math.max(1, y2 - y1))
+    const zoom = Math.min(MAX_FOCUS_ZOOM, Math.max(DEFAULT_ZOOM, fitZoom))
+
+    // Centre the family; if it's too spread out to fit, keep the selected node in view
+    const clampTo = (centre: number, target: number, reach: number) => Math.min(target + reach, Math.max(target - reach, centre))
+    const cx = clampTo((x1 + x2) / 2, selected.x, width / 2 / zoom)
+    const cy_ = clampTo((y1 + y2) / 2, selected.y, height / 2 / zoom)
+    cy.animate(
+      { zoom, pan: { x: cy.width() / 2 - cx * zoom, y: cy.height() / 2 - cy_ * zoom } },
+      { duration, easing: 'ease-in-out-quad' },
+    )
+  }, [syncViewportSize])
 
   // Animate all nodes in a ring by rotating them along their arc.
   // Uses requestAnimationFrame-based interpolation so nodes arc around the centre.
@@ -479,6 +557,7 @@ export default function FullView({ onSelectElement, onDeselect, onReset, selecte
   const handleReCentre = () => {
     const cy = cyRef.current
     if (!cy) return
+    cameraMoveRef.current = null
     // Rotate every ring back to its base rotation
     const moves: Array<{ id: string; fromAngle: number; toAngle: number; radius: number; node: cytoscape.NodeSingular }> = []
     for (const ring of ringData.values()) {
@@ -498,7 +577,7 @@ export default function FullView({ onSelectElement, onDeselect, onReset, selecte
       if (!c) return
       const pmNode = c.getElementById('pm')
       if (pmNode.length) {
-        c.animate({ center: { eles: pmNode }, zoom: 0.35 } as any, { duration: 300 })
+        c.animate({ center: { eles: pmNode }, zoom: DEFAULT_ZOOM } as any, { duration: 300 })
       }
     }, 520)
     pinnedIdRef.current = null
@@ -521,6 +600,7 @@ export default function FullView({ onSelectElement, onDeselect, onReset, selecte
     const rings = currentRingDataRef.current
     const angles = currentNodeAnglesRef.current
     const result = computeRotatedPositions(selectedId, tiers, angles, rings)
+    focusCamera(cy, selectedId, result?.positions)
     if (!result) return
 
     const { ringDeltas } = result
@@ -541,11 +621,12 @@ export default function FullView({ onSelectElement, onDeselect, onReset, selecte
       }
     }
     animateRingRotation(cy, moves, 600)
-  }, [animateRingRotation])
+  }, [animateRingRotation, focusCamera])
 
   const highlightNode = useCallback((cy: cytoscape.Core, hoveredId: string | null, _pinned: boolean) => {
     if (!hoveredId) {
       // Restore everything
+      labelIdsRef.current = null
       cy.nodes().removeStyle('opacity z-index border-width')
       cy.edges().removeStyle('opacity line-color target-arrow-color width z-index')
       return
@@ -567,6 +648,8 @@ export default function FullView({ onSelectElement, onDeselect, onReset, selecte
 
     // Direct children only (not grandchildren — keeps the view readable)
     ;(_allChildren.get(hoveredId) ?? new Set()).forEach(cid => { if (govElements[cid]) highlight.add(cid) })
+
+    labelIdsRef.current = [...highlight]
 
     const previewedId = previewedElementIdRef.current
     cy.nodes().forEach((n: any) => {
@@ -600,6 +683,9 @@ export default function FullView({ onSelectElement, onDeselect, onReset, selecte
   // Apply the highlight filter state (used both on filter change and on mouseout)
   const applyHighlightFilter = useCallback((cy: cytoscape.Core, ids: string[]) => {
     const idSet = new Set(ids)
+    labelIdsRef.current = ids
+    // Keep the selected node visible even when it isn't a match
+    if (selectedElementIdRef.current) idSet.add(selectedElementIdRef.current)
     cy.nodes().forEach((n: any) => {
       const nid = n.id()
       if (idSet.has(nid)) {
@@ -618,6 +704,17 @@ export default function FullView({ onSelectElement, onDeselect, onReset, selecte
     })
   }, [])
 
+  // Return to the resting state: search matches, the pinned element, or everything
+  const restoreHighlight = useCallback((cy: cytoscape.Core) => {
+    if (searchActiveRef.current && highlightIdsRef.current !== null) {
+      applyHighlightFilter(cy, highlightIdsRef.current)
+    } else if (pinnedIdRef.current) {
+      highlightNode(cy, pinnedIdRef.current, true)
+    } else {
+      highlightNode(cy, null, false)
+    }
+  }, [highlightNode, applyHighlightFilter])
+
   useEffect(() => {
     if (!containerRef.current) return
     if (cyRef.current) return // Already initialised — don't re-build
@@ -632,7 +729,6 @@ export default function FullView({ onSelectElement, onDeselect, onReset, selecte
       elements.push({
         data: {
           id: el.id,
-          label: '', // Hidden by default — revealed on hover
           category: el.category,
           subtype: el.subtype,
           color,
@@ -678,15 +774,6 @@ export default function FullView({ onSelectElement, onDeselect, onReset, selecte
         {
           selector: 'node',
           style: {
-            'label': 'data(label)',
-            'text-valign': 'center',
-            'text-halign': 'center',
-            'color': '#222',
-            'font-size': '10px',
-            'min-zoomed-font-size': '10px',
-            'font-weight': 'bold',
-            'text-wrap': 'wrap',
-            'text-max-width': '80px',
             'width': `${NODE_SIZE}px`,
             'height': `${NODE_SIZE}px`,
             'background-color': 'data(color)',
@@ -770,18 +857,6 @@ export default function FullView({ onSelectElement, onDeselect, onReset, selecte
             'border-color': '#2980b9',
             'opacity': 1,
             'z-index': 450,
-            'font-size': '13px',
-            'font-weight': 'bold',
-            'min-zoomed-font-size': '8px',
-            'color': '#1a1a1a',
-            'text-background-color': 'white',
-            'text-background-opacity': 0.95,
-            'text-background-padding': '4px',
-            'text-background-shape': 'roundrectangle',
-            'text-max-width': '140px',
-            'text-wrap': 'wrap',
-            'text-valign': 'top',
-            'text-margin-y': '-6',
           } as any,
         },
         // Selected node indicator
@@ -792,16 +867,6 @@ export default function FullView({ onSelectElement, onDeselect, onReset, selecte
             'border-color': '#f39c12',
             'opacity': 1,
             'z-index': 500,
-            'font-size': '13px',
-            'font-weight': 'bold',
-            'min-zoomed-font-size': '8px',
-            'color': '#1a1a1a',
-            'text-background-color': 'white',
-            'text-background-opacity': 0.95,
-            'text-background-padding': '4px',
-            'text-background-shape': 'roundrectangle',
-            'text-max-width': '140px',
-            'text-wrap': 'wrap',
           } as any,
         },
         // Edges
@@ -834,8 +899,21 @@ export default function FullView({ onSelectElement, onDeselect, onReset, selecte
     const pmNode = cyRef.current.getElementById('pm')
     if (pmNode.length) {
       cyRef.current.center(pmNode)
-      cyRef.current.zoom({ level: 0.35, position: pmNode.position() })
+      cyRef.current.zoom({ level: DEFAULT_ZOOM, position: pmNode.position() })
     }
+
+    viewportSizeRef.current = { width: cyRef.current.width(), height: cyRef.current.height() }
+    const resizeObserver = new ResizeObserver(() => {
+      if (!cyRef.current) return
+      const move = cameraMoveRef.current
+      const remaining = move ? move.endsAt - performance.now() : 0
+      // A pane changed while the camera was moving: re-aim for the new size
+      if (move && remaining > 0) focusCamera(cyRef.current, move.id, move.positions, remaining)
+      else syncViewportSize(cyRef.current)
+      drawLabels()
+    })
+    resizeObserver.observe(containerRef.current)
+    cyRef.current.on('render', drawLabels)
 
     // Hover: highlight connected neighbourhood
     cyRef.current.on('mouseover', 'node', (event: any) => {
@@ -858,13 +936,7 @@ export default function FullView({ onSelectElement, onDeselect, onReset, selecte
       const cy = cyRef.current
       if (!cy) return
       // Restore to filter state if active, otherwise to pinned/clear state
-      if (searchActiveRef.current && highlightIdsRef.current !== null) {
-        applyHighlightFilter(cy, highlightIdsRef.current)
-      } else if (pinnedIdRef.current) {
-        highlightNode(cy, pinnedIdRef.current, true)
-      } else {
-        highlightNode(cy, null, false)
-      }
+      restoreHighlight(cy)
       if (tooltipRef.current) tooltipRef.current.style.display = 'none'
       tooltipActiveRef.current = false
     })
@@ -878,9 +950,9 @@ export default function FullView({ onSelectElement, onDeselect, onReset, selecte
         onSelectElement(hid)
       } else {
         pinnedIdRef.current = hid
+        searchActiveRef.current = false
         highlightNode(cy, hid, true)
-        rotateToSelection(cy, hid)
-        onSelectElement(hid)
+        onSelectElement(hid) // rotation and camera follow from the selectedElementId effect
       }
     })
 
@@ -888,20 +960,24 @@ export default function FullView({ onSelectElement, onDeselect, onReset, selecte
     cyRef.current.on('tap', (event: any) => {
       if (event.target === cyRef.current) {
         pinnedIdRef.current = null
-        highlightNode(cyRef.current!, null, false)
+        searchActiveRef.current = highlightIdsRef.current !== null
+        restoreHighlight(cyRef.current!)
       }
     })
 
     return () => {
+      resizeObserver.disconnect()
       if (cyRef.current) {
         cyRef.current.destroy()
         cyRef.current = null
       }
     }
-  }, [onSelectElement, highlightNode, rotateToSelection])
+  }, [onSelectElement, highlightNode, restoreHighlight, syncViewportSize, focusCamera, drawLabels])
 
-  // Update edge colour when dark mode toggles (node label colour is handled via CSS class)
+  // Update edge and label colours when dark mode toggles
   useEffect(() => {
+    darkModeRef.current = darkMode
+    drawLabels()
     const cy = cyRef.current
     if (!cy) return
     cy.style()
@@ -911,9 +987,11 @@ export default function FullView({ onSelectElement, onDeselect, onReset, selecte
         'target-arrow-color': darkMode ? '#555' : '#aaa',
       })
       .update()
-  }, [darkMode])
+  }, [darkMode, drawLabels])
 
   useEffect(() => { isMobileRef.current = isMobile }, [isMobile])
+  // Declared before the effects below so they (and applyHighlightFilter) read the current selection
+  useEffect(() => { selectedElementIdRef.current = selectedElementId }, [selectedElementId])
 
   // Search pane highlight: when highlightIds is set, dim everything else and show
   // those nodes at full opacity with their labels — no edges shown between them.
@@ -924,18 +1002,8 @@ export default function FullView({ onSelectElement, onDeselect, onReset, selecte
     searchActiveRef.current = highlightIds !== null
     highlightIdsRef.current = highlightIds
 
-    if (highlightIds === null) {
-      // Filter cleared — restore to pinned state or clear
-      if (pinnedIdRef.current) {
-        highlightNode(cy, pinnedIdRef.current, true)
-      } else {
-        highlightNode(cy, null, false)
-      }
-      return
-    }
-
-    applyHighlightFilter(cy, highlightIds)
-  }, [highlightIds, darkMode, highlightNode, applyHighlightFilter])
+    restoreHighlight(cy)
+  }, [highlightIds, restoreHighlight])
 
   // Jurisdiction filter: deselect if the selected element is not in the filtered set.
   // Kept separate so it doesn't cause the graph-restructure effect below to re-run.
@@ -952,6 +1020,15 @@ export default function FullView({ onSelectElement, onDeselect, onReset, selecte
     const cy = cyRef.current
     if (!cy) return
 
+    // If something is still selected, lay the rings out around it and keep the camera on it
+    const rotatedForSelection = (c: cytoscape.Core) => {
+      const id = selectedElementIdRef.current
+      if (!id || !c.getElementById(id).length) return undefined
+      const positions = computeRotatedPositions(id, currentTierMapRef.current, currentNodeAnglesRef.current, currentRingDataRef.current)?.positions
+      focusCamera(c, id, positions)
+      return positions
+    }
+
     // Restore any previously removed nodes before computing the new layout
     if (removedElementsRef.current) {
       cy.add(removedElementsRef.current)
@@ -967,8 +1044,9 @@ export default function FullView({ onSelectElement, onDeselect, onReset, selecte
       setTimeout(() => {
         const c = cyRef.current
         if (!c) return
+        const rotated = rotatedForSelection(c)
         c.nodes().forEach((n: any) => {
-          const pos = nodePositions.get(n.id())
+          const pos = (rotated ?? nodePositions).get(n.id())
           if (pos) n.animate({ position: pos, duration: 350, easing: 'ease-in-out-quad' } as any)
         })
       }, 0)
@@ -994,8 +1072,9 @@ export default function FullView({ onSelectElement, onDeselect, onReset, selecte
     setTimeout(() => {
       const c = cyRef.current
       if (!c) return
+      const rotated = rotatedForSelection(c)
       c.nodes().forEach((n: any) => {
-        const pos = filteredPositions.get(n.id())
+        const pos = (rotated ?? filteredPositions).get(n.id())
         if (pos) n.animate({ position: pos, duration: 350, easing: 'ease-in-out-quad' } as any)
       })
     }, 0)
@@ -1007,32 +1086,20 @@ export default function FullView({ onSelectElement, onDeselect, onReset, selecte
   useEffect(() => {
     const cy = cyRef.current
     if (!cy) return
-    // Clear previous preview class and label (unless it's the selected node)
+    // Clear previous preview class
     if (prevPreviewedIdRef.current) {
-      const prev = cy.getElementById(prevPreviewedIdRef.current)
-      prev.removeClass('fv-previewed')
-      if (prevPreviewedIdRef.current !== selectedElementId) {
-        prev.data('label', '')
-      }
+      cy.getElementById(prevPreviewedIdRef.current).removeClass('fv-previewed')
     }
     // Apply to new previewed node (skip if it's the selected node — fv-selected handles that)
     if (previewedElementId && previewedElementId !== selectedElementId) {
-      const node = cy.getElementById(previewedElementId)
-      node.addClass('fv-previewed')
-      node.data('label', govElements[previewedElementId]?.name ?? previewedElementId)
+      cy.getElementById(previewedElementId).addClass('fv-previewed')
     }
     prevPreviewedIdRef.current = previewedElementId
     previewedElementIdRef.current = previewedElementId
 
     // Refresh highlight so the newly-previewed node is treated as fully visible
-    if (searchActiveRef.current && highlightIdsRef.current !== null) {
-      applyHighlightFilter(cy, highlightIdsRef.current)
-    } else if (pinnedIdRef.current) {
-      highlightNode(cy, pinnedIdRef.current, true)
-    } else {
-      highlightNode(cy, null, false)
-    }
-  }, [previewedElementId, selectedElementId, highlightNode, applyHighlightFilter])
+    restoreHighlight(cy)
+  }, [previewedElementId, selectedElementId, restoreHighlight])
 
   // When selectedElementId changes, update selection indicator and pin/rotate
   useEffect(() => {
@@ -1041,29 +1108,27 @@ export default function FullView({ onSelectElement, onDeselect, onReset, selecte
 
     // Clear previous selection indicator
     if (prevSelectedIdRef.current && prevSelectedIdRef.current !== selectedElementId) {
-      const prev = cy.getElementById(prevSelectedIdRef.current)
-      if (prev.length) {
-        prev.removeClass('fv-selected')
-        prev.data('label', '')
-      }
+      cy.getElementById(prevSelectedIdRef.current).removeClass('fv-selected')
     }
 
     if (!selectedElementId) {
       prevSelectedIdRef.current = null
+      pinnedIdRef.current = null
+      searchActiveRef.current = highlightIdsRef.current !== null
+      restoreHighlight(cy)
       return
     }
     if (!cy.getElementById(selectedElementId).length) return
 
     // Apply selection indicator
-    const node = cy.getElementById(selectedElementId)
-    node.addClass('fv-selected')
-    node.data('label', govElements[selectedElementId]?.name ?? selectedElementId)
+    cy.getElementById(selectedElementId).addClass('fv-selected')
     prevSelectedIdRef.current = selectedElementId
 
     pinnedIdRef.current = selectedElementId
+    searchActiveRef.current = false
     highlightNode(cy, selectedElementId, true)
     rotateToSelection(cy, selectedElementId)
-  }, [selectedElementId, highlightNode, rotateToSelection])
+  }, [selectedElementId, highlightNode, restoreHighlight, rotateToSelection])
 
   const handleMouseMove = (e: React.MouseEvent) => {
     if (tooltipActiveRef.current && tooltipRef.current) {
@@ -1078,6 +1143,7 @@ export default function FullView({ onSelectElement, onDeselect, onReset, selecte
       onMouseMove={handleMouseMove}
     >
       <div ref={containerRef} className="full-view-canvas" />
+      <canvas ref={labelCanvasRef} className="full-view-labels" aria-hidden="true" />
       <div className="full-view-buttons">
         <button className="full-view-btn" onClick={handleRandom} title="Random element" aria-label="Random element" style={{ fontSize: '18px', lineHeight: 1 }}>⚄</button>
         <button className="full-view-btn" onClick={handleReCentre} title="Re-centre on PM" aria-label="Re-centre on PM">↺</button>

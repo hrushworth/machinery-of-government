@@ -40,6 +40,10 @@ Each element has:
 {
   id: string
   name: string
+  shortName?: string       // chart label, also searchable
+  aliases?: string[]       // "Also known as …"
+  formerNames?: string[]   // "Successor to …"
+  topics?: string[]        // "Related to: …"
   category: 'official' | 'department' | 'body' | 'group'
   subtype: string          // e.g. 'ministerial', 'executive-ndpb', 'cabinet-minister'
   parentIds: string[]
@@ -90,6 +94,8 @@ Toggle cycles: focus → radial → gravity → focus.
 - Module-level `tierMap`, `nodePositions`, `baseNodeAngles`, `ringData` for the full (unfiltered) graph
 - When jurisdiction filter active: recomputes filtered versions, stores in `currentTierMapRef` / `currentRingDataRef` / `currentNodeAnglesRef`
 - Ring rotation on selection: `rotateToSelection` → `computeRotatedPositions` → `animateRingRotation` (requestAnimationFrame arc interpolation)
+- Labels are drawn on a canvas overlay (`src/utils/graphLabels.ts`), not as Cytoscape labels: fixed screen size, overlaps skipped, priority order from `labelIdsRef` (null = PM + departments). Text is the element's `shortName`, falling back to `name`
+- Camera: `focusCamera` frames the selected node with its parents and children; a `ResizeObserver` keeps the view centred when panes open, close or resize
 - Node animation: **single-object form** `n.animate({ position, duration, easing } as any)` — two-argument form doesn't work reliably
 - After `cy.add()` (re-adding removed nodes), always use `setTimeout(fn, 0)` before animating — Cytoscape needs a tick to register re-added nodes
 - Two separate jurisdiction effects: (1) deselect effect `[jurisdictionIds, selectedElementId, onDeselect]`, (2) graph-restructure effect `[jurisdictionIds]` only — keeping them separate prevents spurious re-runs overwriting `removedElementsRef`
@@ -119,9 +125,17 @@ Toggle cycles: focus → radial → gravity → focus.
 
 ### Panels and header (`App.tsx` / `App.css`)
 
-Five panels share a flex row via CSS `order`: `category-pane` (1, CategoryInfo/TagInfo), `element-pane` (2, ElementDetails), `chart-container` (3, chart + view toggle), `search-panel` (4, SearchPane), `info-panel` (5, InfoPane/CategoriesPane). The view toggle sits absolutely inside `.chart-container`, not inside any chart component. On desktop (>1024px) each side pane has a `PaneResizer` drag handle rendered as a flex sibling sharing the pane's `order` (after left panes, before right panes, since panes are scroll containers); widths live in `paneWidths` state (persisted to `localStorage` key `mog-pane-widths`) and apply via the `--pane-width` CSS variable. Double-click/Enter resets. Header buttons (Dark, Help, Categories, Search) are mutually exclusive. No Redux/React Query: state lives in `App.tsx` and component `useState`.
+Five panels share a flex row via CSS `order`: `category-pane` (1, CategoryInfo/TagInfo), `element-pane` (2, ElementDetails), `chart-container` (3, chart + view toggle), `search-panel` (4, SearchPane), `info-panel` (5, InfoPane/CategoriesPane). The view toggle sits absolutely inside `.chart-container`, not inside any chart component. On desktop (>1024px) each side pane has a `PaneResizer` drag handle rendered as a flex sibling sharing the pane's `order` (after left panes, before right panes, since panes are scroll containers); widths live in `paneWidths` state (for the current visit only) and apply via the `--pane-width` CSS variable. Double-click/Enter resets. Header buttons (Dark, Help, Categories, Search) are mutually exclusive. No Redux/React Query: state lives in `App.tsx` and component `useState`.
+
+### URL state
+
+`src/utils/urlState.ts` maps `el`, `view`, `tab` and `territory` query params to `App` state (defaults omitted, invalid values ignored). One effect in `App.tsx` writes the URL: element/view/territory changes push a history entry, tab changes replace it; `popstate` restores. Change the selection and filter in the **same** batch (`changeTerritory`, `selectElement`) — leaving an element selected that the filter excludes would add a broken Back step. The details breadcrumb route comes from `src/utils/breadcrumb.ts`.
 
 ### Dark mode
+
+Follows `prefers-color-scheme` until the toggle is used (`darkOverride`, current visit only).
+
+**No client-side storage:** the site deliberately uses no cookies, `localStorage`, `sessionStorage` or analytics. Don't add any without asking.
 
 `darkMode` boolean on `App`; `.app-dark` class on the root `.app` div defines `--dm-*` custom properties (`--dm-bg`, `--dm-bg-subtle`, `--dm-border`, `--dm-text`, `--dm-link`, …). Pane dark overrides are written centrally in `App.css` under `.app-dark .classname` — don't scatter them in component CSS. Chart components take a `darkMode` prop for the Cytoscape stylesheet. Focus-view (OrgChart) node labels stay `#333` in both modes because node fills don't change.
 
@@ -131,11 +145,13 @@ Five panels share a flex row via CSS `order`: `category-pane` (1, CategoryInfo/T
 
 ### FullView tiers and hover
 
-Tier 0 PM; 1 Cabinet ministers; 2 junior ministers; 3 ministerial/non-ministerial departments; 4 agencies + division-directorates; 5+ BFS distance from any tier 1–4 node. Ring radii 180/330/520/720/940/1160/… px. Labels hidden by default; hover highlights the node, its full ancestor chain and direct children, dimming the rest to 12%. Hover is suppressed while `searchActiveRef.current` is true.
+Tier 0 PM; 1 Cabinet ministers; 2 junior ministers; 3 ministerial/non-ministerial departments; 4 agencies + division-directorates; 5+ BFS distance from any tier 1–4 node. Ring radii 180/330/520/720/940/1160/… px. With nothing selected, the PM and departments are labelled; hover highlights the node, its full ancestor chain and direct children, dimming the rest to 12%. On mouseout `restoreHighlight` returns to the selected element, search matches or full chart.
 
 ### Search → graph highlight
 
-`SearchPane` emits `onResultsChange(ids)`; `App` stores it as `searchHighlightIds` and passes it as `highlightIds` to the graph views (only while `searchOpen`). On non-null, non-matching nodes are dimmed, matches get labels and edges are hidden. `searchActiveRef` is a ref (not state) so handlers registered at mount avoid stale closures.
+Matching and ranking live in `src/utils/search.ts` (name, ID, holder, role and description, plus the element's optional `shortName`, `aliases`, `formerNames` and `topics`).
+
+`SearchPane` emits `onResultsChange(ids)` (`null` when nothing is searched for); `App` stores it as `searchHighlightIds` and passes it as `highlightIds` to the graph views (only while `searchOpen`). On non-null, non-matching nodes are dimmed, matches get labels and edges are hidden. Selecting an element takes over from the search matches as the resting state (`restoreHighlight`) until the search next changes. `searchActiveRef` is a ref (not state) so handlers registered at mount avoid stale closures.
 
 ### Budget and staff data
 

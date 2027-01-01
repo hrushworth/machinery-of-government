@@ -1,12 +1,13 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useMemo } from 'react'
 import { govElements, tagDefinitions } from '../data/elements'
 import { getElementColor } from '../utils/colors'
+import { searchElements } from '../utils/search'
 import './SearchPane.css'
 
 interface SearchPaneProps {
   onSelectElement: (id: string) => void
   onClose: () => void
-  onResultsChange?: (ids: string[]) => void
+  onResultsChange?: (ids: string[] | null) => void  // null = nothing searched for
 }
 
 // ── Tiny shape swatch (mirrors CategoriesPane) ────────────────────────────────
@@ -77,6 +78,7 @@ export default function SearchPane({ onSelectElement, onClose, onResultsChange }
   const [typeTagsOpen, setTypeTagsOpen] = useState(false)
   const [sectorTagsOpen, setSectorTagsOpen] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
+  const resultsRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => { inputRef.current?.focus() }, [])
 
@@ -85,7 +87,7 @@ export default function SearchPane({ onSelectElement, onClose, onResultsChange }
   const typeTags  = allTags.filter(t => t.tagCategory === 'type').sort((a, b) => a.label.localeCompare(b.label))
   const sectorTags = allTags.filter(t => t.tagCategory === 'sector').sort((a, b) => a.label.localeCompare(b.label))
 
-  const q = query.toLowerCase().trim()
+  const q = query.trim()
 
   const toggleTag = (tagId: string) =>
     setActiveTagIds(prev => { const n = new Set(prev); n.has(tagId) ? n.delete(tagId) : n.add(tagId); return n })
@@ -95,22 +97,49 @@ export default function SearchPane({ onSelectElement, onClose, onResultsChange }
 
   const clearAll = () => { setActiveTagIds(new Set()); setActiveSubtypes(new Set()) }
 
-  const matchedElements = allElements
-    .filter(el => {
-      const nameMatch = !q || el.name.toLowerCase().includes(q) || el.id.toLowerCase().includes(q)
+  const textMatches = useMemo(() => searchElements(q), [q])
+  const matches = textMatches
+    .filter(({ element: el }) => {
       const tagMatch = activeTagIds.size === 0 || [...activeTagIds].every(tid => el.tags?.includes(tid))
       const subtypeMatch = activeSubtypes.size === 0 || activeSubtypes.has(`${el.category}/${el.subtype}`)
-      return nameMatch && tagMatch && subtypeMatch
+      return tagMatch && subtypeMatch
     })
-    .sort((a, b) => a.name.localeCompare(b.name))
+  const matchedElements = matches.map(m => m.element)
 
   const hasActiveFilter = q.length > 0 || activeTagIds.size > 0 || activeSubtypes.size > 0
   const noResults = hasActiveFilter && matchedElements.length === 0
   const totalActiveFilters = activeTagIds.size + activeSubtypes.size
 
   useEffect(() => {
-    onResultsChange?.(matchedElements.map(el => el.id))
-  }, [matchedElements.map(el => el.id).join(',')]) // eslint-disable-line react-hooks/exhaustive-deps
+    onResultsChange?.(hasActiveFilter ? matchedElements.map(el => el.id) : null)
+  }, [hasActiveFilter, matchedElements.map(el => el.id).join(',')]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The best match is first, so start each new search from the top of the list
+  useEffect(() => { resultsRef.current?.scrollTo({ top: 0 }) }, [q])
+
+  // Arrow keys move between the search box and the results; Enter opens one
+  const resultNodes = () => [...(resultsRef.current?.querySelectorAll<HTMLElement>('.search-result-item') ?? [])]
+  const handleInputKeyDown = (e: React.KeyboardEvent) => {
+    if (e.nativeEvent.isComposing) return
+    if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      resultNodes()[0]?.focus()
+    } else if (e.key === 'Enter' && hasActiveFilter && matchedElements.length > 0) {
+      onSelectElement(matchedElements[0].id)
+    }
+  }
+  const handleResultKeyDown = (e: React.KeyboardEvent<HTMLElement>, id: string) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault()
+      onSelectElement(id)
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      const nodes = resultNodes()
+      const next = nodes.indexOf(e.currentTarget) + (e.key === 'ArrowDown' ? 1 : -1)
+      if (next < 0) inputRef.current?.focus()
+      else nodes[next]?.focus()
+    }
+  }
 
   return (
     <div className="search-pane">
@@ -124,14 +153,16 @@ export default function SearchPane({ onSelectElement, onClose, onResultsChange }
             ref={inputRef}
             type="text"
             className="search-input"
-            placeholder="Search organisations, bodies…"
+            placeholder="Name, person or topic…"
+            aria-label="Search by name, person or topic"
+            onKeyDown={handleInputKeyDown}
             value={query}
             onChange={e => setQuery(e.target.value)}
           />
         </div>
       </div>
 
-      <div className="search-results">
+      <div className="search-results" ref={resultsRef}>
 
         {/* ── Category filter ─────────────────────────────────────────────── */}
         <div className="search-filter-section">
@@ -288,7 +319,7 @@ export default function SearchPane({ onSelectElement, onClose, onResultsChange }
                 <button className="tag-clear-btn" onClick={clearAll}>Clear all</button>
               )}
             </div>
-            {matchedElements.map(el => {
+            {matches.map(({ element: el, reason }) => {
               const color = getElementColor(el.category, el.subtype)
               return (
                 <div
@@ -297,12 +328,13 @@ export default function SearchPane({ onSelectElement, onClose, onResultsChange }
                   onClick={() => onSelectElement(el.id)}
                   role="button"
                   tabIndex={0}
-                  onKeyDown={e => e.key === 'Enter' && onSelectElement(el.id)}
+                  onKeyDown={e => handleResultKeyDown(e, el.id)}
                   style={{ borderLeftColor: color }}
                 >
                   <span className="search-result-text">
                     <span className="search-result-name">{el.name}</span>
                     {el.currentHolder && <span className="search-result-holder">{el.currentHolder}</span>}
+                    {reason && <span className="search-result-reason">{reason}</span>}
                   </span>
                 </div>
               )

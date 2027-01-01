@@ -12,12 +12,13 @@ import { govElements } from './data/elements'
 import { getElementColor } from './utils/colors'
 import type { Jurisdiction } from './data/jurisdictions'
 import { elementMatchesJurisdiction, jurisdictionInfo } from './data/jurisdictions'
+import { buildUrlSearch, matchesTerritory, parseUrlState, type DetailTab, type ViewMode } from './utils/urlState'
 import JurisdictionFilter from './components/JurisdictionFilter'
 import PaneResizer from './components/PaneResizer'
 import './App.css'
 
 type PaneKey = 'category' | 'element' | 'search' | 'info' | 'categories'
-const PANE_WIDTHS_STORAGE_KEY = 'mog-pane-widths'
+const APP_TITLE = 'Machinery of Government'
 
 // Tiny SVG shape matching the Cytoscape node shape for each subtype
 function SubtypeShape({ category, subtype }: { category: string; subtype: string }) {
@@ -73,19 +74,31 @@ function SubtypeShape({ category, subtype }: { category: string; subtype: string
 }
 
 function App() {
-  const [selectedElementId, setSelectedElementId] = useState<string | null>(null)
-  const [elementPaneVisible, setElementPaneVisible] = useState(false)
+  const [initial] = useState(() => parseUrlState(window.location.search))
+  const [selectedElementId, setSelectedElementId] = useState<string | null>(initial.elementId)
+  const [elementPaneVisible, setElementPaneVisible] = useState(initial.elementId !== null)
+  const [detailTab, setDetailTab] = useState<DetailTab>(initial.tab)
   const [selectedCategory, setSelectedCategory] = useState<{ category: string; subtype: string } | null>(null)
   const [selectedTagId, setSelectedTagId] = useState<string | null>(null)
   const [searchOpen, setSearchOpen] = useState(false)
   const [infoOpen, setInfoOpen] = useState(false)
   const [categoriesOpen, setCategoriesOpen] = useState(false)
-  const [viewMode, setViewMode] = useState<'focus' | 'radial' | 'gravity'>('radial')
-  const [darkMode, setDarkMode] = useState(false)
+  const [viewMode, setViewMode] = useState<ViewMode>(initial.view)
+  // Dark mode follows the device setting until the button is used, which then wins for the
+  // rest of the visit. Nothing is stored on the visitor's device.
+  const [deviceDark, setDeviceDark] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches)
+  const [darkOverride, setDarkOverride] = useState<boolean | null>(null)
+  const darkMode = darkOverride ?? deviceDark
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)')
+    const handler = (e: MediaQueryListEvent) => setDeviceDark(e.matches)
+    mq.addEventListener('change', handler)
+    return () => mq.removeEventListener('change', handler)
+  }, [])
   const [legendVisible, setLegendVisible] = useState(true)
-  const [previewedElementId, setPreviewedElementId] = useState<string | null>(null)
+  const [previewedElementId, setPreviewedElementId] = useState<string | null>(initial.elementId)
   const [searchHighlightIds, setSearchHighlightIds] = useState<string[] | null>(null)
-  const [jurisdictionFilter, setJurisdictionFilter] = useState<Jurisdiction | null>(null)
+  const [jurisdictionFilter, setJurisdictionFilter] = useState<Jurisdiction | null>(initial.territory)
   const [jurisdictionPanelOpen, setJurisdictionPanelOpen] = useState(false)
 
   const jurisdictionHighlightIds = useMemo(() =>
@@ -105,13 +118,8 @@ function App() {
     return () => mq.removeEventListener('change', handler)
   }, [])
 
-  // User-resized side pane widths (desktop only); absent key = CSS default width
-  const [paneWidths, setPaneWidths] = useState<Partial<Record<PaneKey, number>>>(() => {
-    try { return JSON.parse(localStorage.getItem(PANE_WIDTHS_STORAGE_KEY) ?? '{}') } catch { return {} }
-  })
-  useEffect(() => {
-    try { localStorage.setItem(PANE_WIDTHS_STORAGE_KEY, JSON.stringify(paneWidths)) } catch { /* storage unavailable */ }
-  }, [paneWidths])
+  // User-resized side pane widths for this visit (desktop only); absent key = CSS default width
+  const [paneWidths, setPaneWidths] = useState<Partial<Record<PaneKey, number>>>({})
 
   const paneStyle = (key: PaneKey) =>
     paneWidths[key] ? { '--pane-width': `${paneWidths[key]}px` } as React.CSSProperties : undefined
@@ -128,7 +136,7 @@ function App() {
 
   // Bottom sheet state: 'closed' | 'partial' | 'full'
   type SheetState = 'closed' | 'partial' | 'full'
-  const [sheetState, setSheetState] = useState<SheetState>('closed')
+  const [sheetState, setSheetState] = useState<SheetState>(initial.elementId ? 'partial' : 'closed')
 
   // Drag gesture state for bottom sheet
   const sheetRef = useRef<HTMLDivElement>(null)
@@ -152,6 +160,8 @@ function App() {
     } else {
       setSelectedElementId(id)
       setPreviewedElementId(id)
+      // Opening something the territory filter is hiding clears the filter so it can be shown
+      setJurisdictionFilter(t => t && !matchesTerritory(id, t) ? null : t)
       if (!isMobile) {
         setElementPaneVisible(true)
       } else {
@@ -167,6 +177,65 @@ function App() {
     setSelectedElementId(null)
     setElementPaneVisible(false)
     setPreviewedElementId(null)
+  }, [])
+
+  // Choosing a territory that excludes the selected element deselects it in the same step,
+  // so the address bar never records a combination that can't be shown
+  const changeTerritory = (territory: Jurisdiction | null) => {
+    setJurisdictionFilter(territory)
+    if (territory && selectedElementId && !matchesTerritory(selectedElementId, territory)) deselectElement()
+  }
+
+  // Mirror state into the address bar. Each new element, view or territory is a step for
+  // the Back button; switching tabs just updates the current step.
+  const lastNavigationRef = useRef<string | null>(null)
+  useEffect(() => {
+    const navigation = JSON.stringify([selectedElementId, viewMode, jurisdictionFilter])
+    const isNewStep = lastNavigationRef.current !== null && lastNavigationRef.current !== navigation
+    lastNavigationRef.current = navigation
+
+    const name = selectedElementId && govElements[selectedElementId]?.name
+    const search = buildUrlSearch(
+      { elementId: selectedElementId, view: viewMode, tab: detailTab, territory: jurisdictionFilter },
+      window.location.search,
+    )
+    if (search !== window.location.search) {
+      const url = window.location.pathname + search + window.location.hash
+      if (isNewStep) window.history.pushState(null, '', url)
+      else window.history.replaceState(null, '', url)
+    }
+    document.title = name ? `${name} · ${APP_TITLE}` : APP_TITLE
+  }, [selectedElementId, viewMode, detailTab, jurisdictionFilter])
+
+  // Back / Forward: restore whatever the address bar now says
+  useEffect(() => {
+    const handler = () => {
+      const next = parseUrlState(window.location.search)
+      setSelectedElementId(next.elementId)
+      setPreviewedElementId(next.elementId)
+      setElementPaneVisible(next.elementId !== null)
+      if (!next.elementId) setSheetState('closed')
+      setViewMode(next.view)
+      setDetailTab(next.tab)
+      setJurisdictionFilter(next.territory)
+    }
+    window.addEventListener('popstate', handler)
+    return () => window.removeEventListener('popstate', handler)
+  }, [])
+
+  // "/" opens search (or returns to it) from anywhere except a text field
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return
+      if ((e.target as HTMLElement).closest?.('input, textarea, select, [contenteditable]')) return
+      e.preventDefault()
+      setSearchOpen(true)
+      setInfoOpen(false)
+      setCategoriesOpen(false)
+      document.querySelector<HTMLInputElement>('.search-input')?.select() // already open
+    }
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
   }, [])
 
   const closeElementPane = useCallback(() => {
@@ -249,6 +318,8 @@ function App() {
             className="header-button"
             onClick={() => { setSearchOpen(o => !o); setInfoOpen(false); setCategoriesOpen(false); if (isMobile) closeElementPane() }}
             aria-label="Toggle search"
+            aria-keyshortcuts="/"
+            title="Search (press /)"
             aria-pressed={searchOpen}
           >
             🔍 Search
@@ -293,6 +364,8 @@ function App() {
             <aside className="details-panel element-pane" style={paneStyle('element')}>
               <ElementDetails
                 elementId={selectedElementId}
+                activeTab={detailTab}
+                onTabChange={setDetailTab}
                 onSelectElement={selectElement}
                 onClose={closeElementPane}
                 onOpenCategory={(category, subtype) => setSelectedCategory({ category, subtype })}
@@ -368,7 +441,7 @@ function App() {
               {jurisdictionPanelOpen && (
                 <JurisdictionFilter
                   active={jurisdictionFilter}
-                  onChange={setJurisdictionFilter}
+                  onChange={changeTerritory}
                   onClose={() => setJurisdictionPanelOpen(false)}
                   darkMode={darkMode}
                 />
@@ -376,7 +449,7 @@ function App() {
             </div>
             <button
               className="view-toggle-btn"
-              onClick={() => setDarkMode(d => !d)}
+              onClick={() => setDarkOverride(!darkMode)}
               title={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
               aria-label={darkMode ? 'Light mode' : 'Dark mode'}
             >
@@ -555,6 +628,8 @@ function App() {
             <div className="bottom-sheet-content">
               <ElementDetails
                 elementId={selectedElementId}
+                activeTab={detailTab}
+                onTabChange={setDetailTab}
                 onSelectElement={(id) => selectElement(id, true)}
                 onClose={closeElementPane}
                 onOpenCategory={(category, subtype) => setSelectedCategory({ category, subtype })}

@@ -395,6 +395,9 @@
   border-bottom-color: var(--dm-border);
   color: var(--dm-text);
 }
+.app-dark .element-breadcrumb button {
+  color: var(--dm-link);
+}
 .app-dark .search-result-item {
   background: var(--dm-bg-subtle);
   border-color: var(--dm-border);

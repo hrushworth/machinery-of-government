@@ -78,6 +78,11 @@
   transform: translateX(2px);
 }
 
+.search-result-item:focus-visible {
+  outline: 2px solid #3498db;
+  outline-offset: 1px;
+}
+
 /* Categories — darker background */
 .search-result-category {
   background: #dde3ea;
@@ -108,6 +113,12 @@
   font-size: 0.78rem;
   font-style: italic;
   color: #7f8c8d;
+  word-break: break-word;
+}
+
+.search-result-reason {
+  font-size: 0.78rem;
+  color: #66757f;
   word-break: break-word;
 }
 

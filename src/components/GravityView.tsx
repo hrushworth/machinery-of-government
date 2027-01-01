@@ -165,6 +165,8 @@ export default function GravityView({ onSelectElement, onDeselect, onReset, sele
   const cyRef = useRef<cytoscape.Core | null>(null)
   const layoutRef = useRef<cytoscape.Layouts | null>(null)
   const pinnedIdRef = useRef<string | null>(null)
+  // True while the search matches are what the chart shows at rest (i.e. when nothing is hovered).
+  // Selecting an element hands over to that element until the search next changes.
   const searchActiveRef = useRef(false)
   const highlightIdsRef = useRef<string[] | null>(null)
   const tooltipRef = useRef<HTMLDivElement>(null)
@@ -242,6 +244,17 @@ export default function GravityView({ onSelectElement, onDeselect, onReset, sele
       }
     })
   }, [])
+
+  // Return to the resting state: search matches, the pinned element, or everything
+  const restoreHighlight = useCallback((cy: cytoscape.Core) => {
+    if (searchActiveRef.current && highlightIdsRef.current !== null) {
+      applyHighlightFilter(cy, highlightIdsRef.current)
+    } else if (pinnedIdRef.current) {
+      highlightNode(cy, pinnedIdRef.current, true)
+    } else {
+      highlightNode(cy, null, false)
+    }
+  }, [highlightNode, applyHighlightFilter])
 
   const handleReCentre = () => {
     const cy = cyRef.current
@@ -536,13 +549,7 @@ export default function GravityView({ onSelectElement, onDeselect, onReset, sele
     cyRef.current.on('mouseout', 'node', () => {
       const cy = cyRef.current
       if (!cy) return
-      if (searchActiveRef.current && highlightIdsRef.current !== null) {
-        applyHighlightFilter(cy, highlightIdsRef.current)
-      } else if (pinnedIdRef.current) {
-        highlightNode(cy, pinnedIdRef.current, true)
-      } else {
-        highlightNode(cy, null, false)
-      }
+      restoreHighlight(cy)
       if (tooltipRef.current) tooltipRef.current.style.display = 'none'
       tooltipActiveRef.current = false
     })
@@ -555,6 +562,7 @@ export default function GravityView({ onSelectElement, onDeselect, onReset, sele
         onSelectElement(hid)
       } else {
         pinnedIdRef.current = hid
+        searchActiveRef.current = false
         highlightNode(cy, hid, true)
         onSelectElement(hid)
       }
@@ -563,7 +571,8 @@ export default function GravityView({ onSelectElement, onDeselect, onReset, sele
     cyRef.current.on('tap', (event: any) => {
       if (event.target === cyRef.current) {
         pinnedIdRef.current = null
-        highlightNode(cyRef.current!, null, false)
+        searchActiveRef.current = highlightIdsRef.current !== null
+        restoreHighlight(cyRef.current!)
       }
     })
 
@@ -574,7 +583,7 @@ export default function GravityView({ onSelectElement, onDeselect, onReset, sele
         cyRef.current = null
       }
     }
-  }, [onSelectElement, highlightNode, applyHighlightFilter])
+  }, [onSelectElement, highlightNode, restoreHighlight])
 
   // Update edge colour when dark mode toggles
   useEffect(() => {
@@ -599,17 +608,8 @@ export default function GravityView({ onSelectElement, onDeselect, onReset, sele
     searchActiveRef.current = highlightIds !== null
     highlightIdsRef.current = highlightIds
 
-    if (highlightIds === null) {
-      if (pinnedIdRef.current) {
-        highlightNode(cy, pinnedIdRef.current, true)
-      } else {
-        highlightNode(cy, null, false)
-      }
-      return
-    }
-
-    applyHighlightFilter(cy, highlightIds)
-  }, [highlightIds, darkMode, highlightNode, applyHighlightFilter])
+    restoreHighlight(cy)
+  }, [highlightIds, restoreHighlight])
 
   // Jurisdiction filter: deselect if the selected element is not in the filtered set
   useEffect(() => {
@@ -661,14 +661,8 @@ export default function GravityView({ onSelectElement, onDeselect, onReset, sele
     prevPreviewedIdRef.current = previewedElementId
     previewedElementIdRef.current = previewedElementId
 
-    if (searchActiveRef.current && highlightIdsRef.current !== null) {
-      applyHighlightFilter(cy, highlightIdsRef.current)
-    } else if (pinnedIdRef.current) {
-      highlightNode(cy, pinnedIdRef.current, true)
-    } else {
-      highlightNode(cy, null, false)
-    }
-  }, [previewedElementId, selectedElementId, highlightNode, applyHighlightFilter])
+    restoreHighlight(cy)
+  }, [previewedElementId, selectedElementId, restoreHighlight])
 
   // Selection indicator
   useEffect(() => {
@@ -685,6 +679,9 @@ export default function GravityView({ onSelectElement, onDeselect, onReset, sele
 
     if (!selectedElementId) {
       prevSelectedIdRef.current = null
+      pinnedIdRef.current = null
+      searchActiveRef.current = highlightIdsRef.current !== null
+      restoreHighlight(cy)
       return
     }
     if (!cy.getElementById(selectedElementId).length) return
@@ -695,8 +692,9 @@ export default function GravityView({ onSelectElement, onDeselect, onReset, sele
     prevSelectedIdRef.current = selectedElementId
 
     pinnedIdRef.current = selectedElementId
+    searchActiveRef.current = false
     highlightNode(cy, selectedElementId, true)
-  }, [selectedElementId, highlightNode])
+  }, [selectedElementId, highlightNode, restoreHighlight])
 
   const handleMouseMove = (e: React.MouseEvent) => {
     if (tooltipActiveRef.current && tooltipRef.current) {
