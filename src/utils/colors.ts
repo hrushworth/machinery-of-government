@@ -7,6 +7,7 @@ export type ElementShape =
 
 export interface ElementStyle {
   label: string
+  emoji: string
   fill: string
   border: string
   shape: ElementShape
@@ -16,33 +17,33 @@ export interface ElementStyle {
 // the icons in Search, Categories and the mobile selection bar are all drawn from it.
 export const ELEMENT_STYLES: Record<string, Record<string, ElementStyle>> = {
   official: {
-    'prime-minister':   { label: 'Prime Minister',       fill: '#7b0000', border: '#5c0000', shape: 'heptagon' },
-    'cabinet-minister': { label: 'Cabinet Minister',     fill: '#c0392b', border: '#922b21', shape: 'octagon' },
-    'junior-minister':  { label: 'Junior Minister',      fill: '#f1948a', border: '#cd6155', shape: 'circle' },
-    'civil-servant':    { label: 'Civil Servant',        fill: '#3498db', border: '#2980b9', shape: 'circle' },
-    independent:        { label: 'Independent Official', fill: '#27ae60', border: '#229954', shape: 'circle' },
+    'prime-minister':   { emoji: '👑', label: 'Prime Minister',       fill: '#7b0000', border: '#5c0000', shape: 'heptagon' },
+    'cabinet-minister': { emoji: '🌟', label: 'Cabinet Minister',     fill: '#c0392b', border: '#922b21', shape: 'octagon' },
+    'junior-minister':  { emoji: '👤', label: 'Junior Minister',      fill: '#f1948a', border: '#cd6155', shape: 'circle' },
+    'civil-servant':    { emoji: '👤', label: 'Civil Servant',        fill: '#3498db', border: '#2980b9', shape: 'circle' },
+    independent:        { emoji: '👤', label: 'Independent Official', fill: '#27ae60', border: '#229954', shape: 'circle' },
   },
   department: {
-    ministerial:            { label: 'Ministerial Dept',     fill: '#e74c3c', border: '#c0392b', shape: 'square' },
-    'division-directorate': { label: 'Division/Directorate', fill: '#e74c3c', border: '#c0392b', shape: 'rounded-square' },
-    'non-ministerial':      { label: 'Non-Ministerial',      fill: '#2980b9', border: '#1f618d', shape: 'square' },
-    agency:                 { label: 'Executive Agency',     fill: '#8e44ad', border: '#6c3483', shape: 'rounded-square' },
+    ministerial:            { emoji: '🏛️', label: 'Ministerial Dept',     fill: '#e74c3c', border: '#c0392b', shape: 'square' },
+    'division-directorate': { emoji: '⚙️', label: 'Division/Directorate', fill: '#e74c3c', border: '#c0392b', shape: 'rounded-square' },
+    'non-ministerial':      { emoji: '🏛️', label: 'Non-Ministerial',      fill: '#2980b9', border: '#1f618d', shape: 'square' },
+    agency:                 { emoji: '⚙️', label: 'Executive Agency',     fill: '#8e44ad', border: '#6c3483', shape: 'rounded-square' },
   },
   body: {
-    'executive-ndpb':     { label: 'Executive NDPB',     fill: '#27ae60', border: '#1e8449', shape: 'diamond' },
-    'advisory-ndpb':      { label: 'Advisory NDPB',      fill: '#f1c40f', border: '#b7950b', shape: 'diamond' },
-    tribunal:             { label: 'Tribunal',           fill: '#d35400', border: '#a04000', shape: 'diamond' },
-    'public-corporation': { label: 'Public Corporation', fill: '#e67e22', border: '#af601a', shape: 'parallelogram' },
-    'royal-charter-body': { label: 'Royal Charter Body', fill: '#8e44ad', border: '#6c3483', shape: 'parallelogram' },
-    other:                { label: 'Other Body',         fill: '#95a5a6', border: '#717d7e', shape: 'parallelogram' },
+    'executive-ndpb':     { emoji: '📋', label: 'Executive NDPB',     fill: '#27ae60', border: '#1e8449', shape: 'diamond' },
+    'advisory-ndpb':      { emoji: '💡', label: 'Advisory NDPB',      fill: '#f1c40f', border: '#b7950b', shape: 'diamond' },
+    tribunal:             { emoji: '⚖️', label: 'Tribunal',           fill: '#d35400', border: '#a04000', shape: 'diamond' },
+    'public-corporation': { emoji: '🏢', label: 'Public Corporation', fill: '#e67e22', border: '#af601a', shape: 'parallelogram' },
+    'royal-charter-body': { emoji: '📜', label: 'Royal Charter Body', fill: '#8e44ad', border: '#6c3483', shape: 'parallelogram' },
+    other:                { emoji: '🔗', label: 'Other Body',         fill: '#95a5a6', border: '#717d7e', shape: 'parallelogram' },
   },
   group: {
-    cabinet:       { label: 'Cabinet',     fill: '#c0392b', border: '#922b21', shape: 'square' },
-    'other-group': { label: 'Other Group', fill: '#8e44ad', border: '#6c3483', shape: 'square' },
+    cabinet:       { emoji: '⭐', label: 'Cabinet',     fill: '#c0392b', border: '#922b21', shape: 'square' },
+    'other-group': { emoji: '⭐', label: 'Other Group', fill: '#8e44ad', border: '#6c3483', shape: 'square' },
   },
 }
 
-const UNKNOWN_STYLE: ElementStyle = { label: 'Unknown', fill: '#95a5a6', border: '#717d7e', shape: 'circle' }
+const UNKNOWN_STYLE: ElementStyle = { emoji: '🔗', label: 'Unknown', fill: '#95a5a6', border: '#717d7e', shape: 'circle' }
 
 export const getElementStyle = (category: string, subtype: string): ElementStyle =>
   ELEMENT_STYLES[category]?.[subtype] ?? UNKNOWN_STYLE

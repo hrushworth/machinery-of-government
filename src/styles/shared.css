@@ -124,6 +124,13 @@
   word-break: break-word;
 }
 
+/* Emoji for the element type, at the start of a list card */
+.item-type {
+  flex-shrink: 0;
+  align-self: flex-start;
+  font-size: var(--font-lg);
+}
+
 /* ── Count badge ─────────────────────────────────────────────────────────── */
 .count-badge {
   flex-shrink: 0;

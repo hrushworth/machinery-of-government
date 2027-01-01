@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useMemo } from 'react'
 import { govElements, tagDefinitions } from '../data/elements'
-import { getElementColor } from '../utils/colors'
+import { getElementColor, getElementStyle } from '../utils/colors'
 import ElementShape from './ElementShape'
 import { searchElements } from '../utils/search'
 import './SearchPane.css'
@@ -16,37 +16,37 @@ const subtypeGroups = [
   {
     heading: 'Officials',
     items: [
-      { category: 'official', subtype: 'prime-minister',   emoji: '👑', label: 'Prime Minister' },
-      { category: 'official', subtype: 'cabinet-minister', emoji: '🌟', label: 'Cabinet Minister' },
-      { category: 'official', subtype: 'junior-minister',  emoji: '👤', label: 'Junior Minister' },
-      { category: 'official', subtype: 'civil-servant',    emoji: '👤', label: 'Civil Servant' },
-      { category: 'official', subtype: 'independent',      emoji: '👤', label: 'Independent Official' },
+      { category: 'official', subtype: 'prime-minister',   label: 'Prime Minister' },
+      { category: 'official', subtype: 'cabinet-minister', label: 'Cabinet Minister' },
+      { category: 'official', subtype: 'junior-minister',  label: 'Junior Minister' },
+      { category: 'official', subtype: 'civil-servant',    label: 'Civil Servant' },
+      { category: 'official', subtype: 'independent',      label: 'Independent Official' },
     ],
   },
   {
     heading: 'Departments',
     items: [
-      { category: 'department', subtype: 'ministerial',          emoji: '🏛️', label: 'Ministerial Dept' },
-      { category: 'department', subtype: 'non-ministerial',      emoji: '🏛️', label: 'Non-Ministerial Dept' },
-      { category: 'department', subtype: 'agency',               emoji: '⚙️', label: 'Executive Agency' },
-      { category: 'department', subtype: 'division-directorate', emoji: '⚙️', label: 'Division / Directorate' },
+      { category: 'department', subtype: 'ministerial',          label: 'Ministerial Dept' },
+      { category: 'department', subtype: 'non-ministerial',      label: 'Non-Ministerial Dept' },
+      { category: 'department', subtype: 'agency',               label: 'Executive Agency' },
+      { category: 'department', subtype: 'division-directorate', label: 'Division / Directorate' },
     ],
   },
   {
     heading: 'Public Bodies',
     items: [
-      { category: 'body', subtype: 'executive-ndpb',     emoji: '📋', label: 'Executive NDPB' },
-      { category: 'body', subtype: 'advisory-ndpb',      emoji: '💡', label: 'Advisory NDPB' },
-      { category: 'body', subtype: 'tribunal',           emoji: '⚖️', label: 'Tribunal' },
-      { category: 'body', subtype: 'public-corporation', emoji: '🏢', label: 'Public Corporation' },
-      { category: 'body', subtype: 'royal-charter-body', emoji: '📜', label: 'Royal Charter Body' },
-      { category: 'body', subtype: 'other',              emoji: '🔗', label: 'Other Body' },
+      { category: 'body', subtype: 'executive-ndpb',     label: 'Executive NDPB' },
+      { category: 'body', subtype: 'advisory-ndpb',      label: 'Advisory NDPB' },
+      { category: 'body', subtype: 'tribunal',           label: 'Tribunal' },
+      { category: 'body', subtype: 'public-corporation', label: 'Public Corporation' },
+      { category: 'body', subtype: 'royal-charter-body', label: 'Royal Charter Body' },
+      { category: 'body', subtype: 'other',              label: 'Other Body' },
     ],
   },
   {
     heading: 'Groups',
     items: [
-      { category: 'group', subtype: 'cabinet', emoji: '⭐', label: 'Cabinet' },
+      { category: 'group', subtype: 'cabinet', label: 'Cabinet' },
     ],
   },
 ]
@@ -183,7 +183,7 @@ export default function SearchPane({ onSelectElement, onClose, onResultsChange }
                           aria-pressed={active}
                         >
                           <ElementShape category={item.category} subtype={item.subtype} colour={active ? 'var(--button-text)' : undefined} />
-                          <span>{item.emoji} {item.label}</span>
+                          <span>{getElementStyle(item.category, item.subtype).emoji} {item.label}</span>
                         </button>
                       )
                     })}
@@ -315,6 +315,7 @@ export default function SearchPane({ onSelectElement, onClose, onResultsChange }
                   onKeyDown={e => handleResultKeyDown(e, el.id)}
                   style={{ borderLeftColor: color }}
                 >
+                  <span className="item-type" aria-hidden="true">{getElementStyle(el.category, el.subtype).emoji}</span>
                   <span>
                     <span className="list-card-name">{el.name}</span>
                     {el.currentHolder && <span className="list-card-note">{el.currentHolder}</span>}

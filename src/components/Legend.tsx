@@ -24,6 +24,7 @@ export default function Legend({ showGroups, onOpenCategory }: LegendProps) {
           {subtypes.map(subtype => (
             <button key={subtype} type="button" className="legend-item" onClick={() => onOpenCategory(category, subtype)}>
               <ElementShape category={category} subtype={subtype} size={18} outlined />
+              <span aria-hidden="true">{ELEMENT_STYLES[category][subtype].emoji}</span>
               {ELEMENT_STYLES[category][subtype].label}
             </button>
           ))}

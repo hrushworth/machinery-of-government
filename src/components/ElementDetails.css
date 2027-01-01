@@ -99,12 +99,6 @@
   border-left-style: dashed;
 }
 
-.item-type {
-  flex-shrink: 0;
-  align-self: flex-start;
-  font-size: var(--font-lg);
-}
-
 .item-content {
   flex: 1;
   min-width: 0;
