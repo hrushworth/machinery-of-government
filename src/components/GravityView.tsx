@@ -419,15 +419,15 @@ export default function GravityView({ onSelectElement, onDeselect, onReset, sele
         },
         {
           selector: 'node[category="body"][subtype="public-corporation"]',
-          style: { 'shape': 'diamond', 'border-color': '#1a5276' },
+          style: { 'shape': 'rhomboid', 'height': `${NODE_SIZE * 0.75}px`, 'border-color': '#1a5276' },
         },
         {
           selector: 'node[category="body"][subtype="royal-charter-body"]',
-          style: { 'shape': 'diamond', 'border-color': '#6c3483' },
+          style: { 'shape': 'rhomboid', 'height': `${NODE_SIZE * 0.75}px`, 'border-color': '#6c3483' },
         },
         {
           selector: 'node[category="body"][subtype="other"]',
-          style: { 'shape': 'diamond', 'border-color': '#616a6b' },
+          style: { 'shape': 'rhomboid', 'height': `${NODE_SIZE * 0.75}px`, 'border-color': '#616a6b' },
         },
         {
           selector: 'node[category="group"]',
@@ -713,7 +713,7 @@ export default function GravityView({ onSelectElement, onDeselect, onReset, sele
         <button className="gravity-view-btn" onClick={handleRandom} title="Random element" aria-label="Random element" style={{ fontSize: '18px', lineHeight: 1 }}>⚄</button>
         <button className="gravity-view-btn" onClick={handleReCentre} title="Re-centre" aria-label="Re-centre">↺</button>
       </div>
-      <div className="gravity-view-hint">Hover to explore · Click to select · Scroll to zoom</div>
+      <div className="gravity-view-hint">{isMobile ? 'Tap to preview · Drag to move · Pinch to zoom' : 'Hover to explore · Click to select · Scroll to zoom'}</div>
       <div
         ref={tooltipRef}
         className={`gravity-view-tooltip${darkMode ? ' gravity-view-tooltip-dark' : ''}`}

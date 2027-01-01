@@ -839,15 +839,15 @@ export default function FullView({ onSelectElement, onDeselect, onReset, selecte
         },
         {
           selector: 'node[category="body"][subtype="public-corporation"]',
-          style: { 'shape': 'diamond', 'border-color': '#1a5276' },
+          style: { 'shape': 'rhomboid', 'height': `${NODE_SIZE * 0.75}px`, 'border-color': '#1a5276' },
         },
         {
           selector: 'node[category="body"][subtype="royal-charter-body"]',
-          style: { 'shape': 'diamond', 'border-color': '#6c3483' },
+          style: { 'shape': 'rhomboid', 'height': `${NODE_SIZE * 0.75}px`, 'border-color': '#6c3483' },
         },
         {
           selector: 'node[category="body"][subtype="other"]',
-          style: { 'shape': 'diamond', 'border-color': '#616a6b' },
+          style: { 'shape': 'rhomboid', 'height': `${NODE_SIZE * 0.75}px`, 'border-color': '#616a6b' },
         },
         // Previewed node indicator (mobile: tapped but not yet selected)
         {
@@ -1148,7 +1148,7 @@ export default function FullView({ onSelectElement, onDeselect, onReset, selecte
         <button className="full-view-btn" onClick={handleRandom} title="Random element" aria-label="Random element" style={{ fontSize: '18px', lineHeight: 1 }}>⚄</button>
         <button className="full-view-btn" onClick={handleReCentre} title="Re-centre on PM" aria-label="Re-centre on PM">↺</button>
       </div>
-      <div className="full-view-hint">Hover to explore · Click to select · Scroll to zoom</div>
+      <div className="full-view-hint">{isMobile ? 'Tap to preview · Drag to move · Pinch to zoom' : 'Hover to explore · Click to select · Scroll to zoom'}</div>
       <div
         ref={tooltipRef}
         className={`full-view-tooltip${darkMode ? ' full-view-tooltip-dark' : ''}`}

@@ -82,10 +82,11 @@ function ChartTooltip({ active, payload }: TooltipProps) {
   )
 }
 
-function BreakdownTable({ rows, isIncome, colourMap }: {
+function BreakdownTable({ rows, isIncome, colourMap, onSelectElement }: {
   rows: BudgetLine[]
   isIncome: boolean
   colourMap: Map<string, string>
+  onSelectElement?: (id: string) => void
 }) {
   if (!rows.length) return null
   return (
@@ -93,6 +94,7 @@ function BreakdownTable({ rows, isIncome, colourMap }: {
       <tbody>
         {rows.map((row, i) => {
           const colour = colourMap.get(row.label)
+          const { elementId } = row
           return (
             <tr key={i}>
               <td className="bbt-swatch">
@@ -101,7 +103,11 @@ function BreakdownTable({ rows, isIncome, colourMap }: {
                   : <span className="bbt-dot bbt-dot-other" />
                 }
               </td>
-              <td className="bbt-label">{row.label}</td>
+              <td className="bbt-label">
+                {elementId && onSelectElement
+                  ? <button type="button" className="link-button" onClick={() => onSelectElement(elementId)}>{row.label}</button>
+                  : row.label}
+              </td>
               <td className="bbt-amount">{isIncome ? formatSigned(row.amount) : formatAmount(row.amount)}</td>
             </tr>
           )
@@ -212,7 +218,7 @@ function ChartBlock({ expenditureLines, incomeLines, expenditureLabel, incomeLab
         </PieChart>
       </ResponsiveContainer>
       <div className="budget-chart-touch-hint">Tap a slice for its amount</div>
-      <BreakdownTable rows={tableRows} isIncome={effectiveShowIncome} colourMap={colourMap} />
+      <BreakdownTable rows={tableRows} isIncome={effectiveShowIncome} colourMap={colourMap} onSelectElement={onSelectElement} />
     </div>
   )
 }

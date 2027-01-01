@@ -24,7 +24,7 @@ Contains public sector information licensed under the [Open Government Licence v
 
 ### Views
 
-**Full view** (default)
+**Radial view** (default)
 Every element in the network is shown simultaneously, arranged in concentric rings by constitutional distance from the Prime Minister:
 - Ring 0 — Prime Minister
 - Ring 1 — Cabinet Ministers
@@ -35,13 +35,13 @@ Every element in the network is shown simultaneously, arranged in concentric rin
 
 Hover any node to reveal its name in a cursor-following tooltip and highlight its full ancestor chain plus direct children. Click a node to select it — the selected element is highlighted with an amber border and its name is shown as a persistent label. Click on the background to clear the selection. The ↺ button re-centres on the PM and clears the selection.
 
-When the search or jurisdiction filter is active in full view, matching elements are highlighted across the whole network and connections between them are shown, making it easy to see where a filtered set of organisations sits in the network.
+When the search or jurisdiction filter is active in radial view, matching elements are highlighted across the whole network and connections between them are shown, making it easy to see where a filtered set of organisations sits in the network.
 
 **Focus view**
 The selected element is placed at the centre with its parents, grandparents, children, and grandchildren arranged radially. Click any node to re-focus the chart. The ↺ button resets the layout.
 
 **Dark / light mode**
-Toggle between light and dark appearances via the ☾/☀ button in the chart toolbar (desktop) or the moon/sun icon in the mobile navigation bar.
+Toggle between light and dark appearances via the ☾/☀ button in the chart toolbar.
 
 ### Navigation & Visualization
 - **Interactive network graph** — click any node to select it; connections arranged radially in focus view
@@ -51,14 +51,14 @@ Toggle between light and dark appearances via the ☾/☀ button in the chart to
 - **Jurisdiction filter** — 🌍 Territory button filters the chart by geographic scope (UK, England, Wales, Scotland, Northern Ireland, Crown Dependencies, Overseas Territories); selecting a territory shows all elements whose remit covers it, including broader jurisdictions; reset with ↺
 - **Category pane** — click any category badge to see a description and full list of all elements of that type
 - **Tag pane** — click any tag pill to see all organisations sharing that tag
-- **Search pane** — full-text and tag-based search across all elements; in full view, results are highlighted live on the network with connections between matches shown
+- **Search pane** — full-text and tag-based search across all elements; in radial view, results are highlighted live on the network with connections between matches shown
 - **Help pane** — in-app guide accessible via the Help button
 - **Categories pane** — browse all element types grouped by section
 - **Mobile selection chip** — on mobile, tapping a node shows a name/type bar at the bottom; tap **Select** to update the chart, then **Details →** to open the full pane
 
 ### Element Detail Tabs
 
-Each element's detail pane has up to five tabs:
+Each element's detail pane has up to five tabs; those without data are hidden:
 
 **Info**
 - Description, role title, current role holder
@@ -106,7 +106,7 @@ Each element's detail pane has up to five tabs:
 
 ### Tag System
 
-Each element can carry **type tags** (e.g. Regulator, Museum / Gallery, Armed Forces) and **sector tags** (e.g. Health, Finance, Digital / Technology). Tags are colour-coded, clickable in the element pane, and filterable in the search pane. In full view, tag filters highlight the matching elements across the entire network.
+Each element can carry **type tags** (e.g. Regulator, Museum / Gallery, Armed Forces) and **sector tags** (e.g. Health, Finance, Digital / Technology). Tags are colour-coded, clickable in the element pane, and filterable in the search pane. In radial view, tag filters highlight the matching elements across the entire network.
 
 ### Jurisdiction System
 
@@ -159,7 +159,7 @@ Filtering by a territory shows all elements whose remit covers it — e.g. filte
 ## Tech Stack
 
 - **React 18** + **TypeScript** via **Vite 5**
-- **Cytoscape.js** — network graph (both focus and full views)
+- **Cytoscape.js** — network graph (both focus and radial views)
 - **Recharts** — budget and staff donut charts
 - **CSS3** — component-scoped styling with CSS custom property-based dark mode
 
@@ -174,10 +174,10 @@ Filtering by a territory shows all elements whose remit covers it — e.g. filte
 | Zoom | Scroll wheel / pinch |
 | Reset layout / re-centre on PM | ↺ button (top-right of chart) — also clears selection and jurisdiction filter |
 | Jump to random element | ⚄ button (top-right of chart) |
-| Switch focus ↔ full view | ⊞ Full / ⊡ Focus button (chart toolbar) |
+| Switch view | Radial / Gravity (experimental) / Focus switch (chart toolbar) |
 | Toggle legend | ☰ Legend button (chart toolbar, desktop only) |
 | Filter by jurisdiction | 🌍 Territory button (chart toolbar) |
-| Toggle dark / light mode | ☾ / ☀ button (chart toolbar or mobile nav) |
+| Toggle dark / light mode | ☾ / ☀ button (chart toolbar) |
 | Navigate to related element | Click a parent/child in the element pane |
 | Open category pane | Click the category badge in the element pane |
 | Open tag pane | Click a tag pill in the element pane |

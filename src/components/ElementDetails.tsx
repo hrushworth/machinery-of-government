@@ -1,5 +1,5 @@
-import { Fragment, useState, useRef, useCallback } from 'react'
-import { getElement, getConnectedElements, tagDefinitions } from '../data/elements'
+import { Fragment, useState, useRef, useCallback, useEffect } from 'react'
+import { getElement, getConnectedElements, tagDefinitions, type GovElement } from '../data/elements'
 import { jurisdictionInfo } from '../data/jurisdictions'
 import { getElementColor } from '../utils/colors'
 import { getBreadcrumb } from '../utils/breadcrumb'
@@ -25,6 +25,72 @@ interface ElementDetailsProps {
   isMobile?: boolean
 }
 
+const getCategoryLabel = (category: string, subtype: string): string => {
+  const labels: Record<string, Record<string, string>> = {
+    official: {
+      'prime-minister': '👑 Prime Minister',
+      'cabinet-minister': '🌟 Cabinet Minister',
+      'junior-minister': '👤 Junior Minister',
+      'civil-servant': '👤 Civil Servant',
+      independent: '👤 Independent Official',
+    },
+    department: {
+      ministerial: '🏛️ Ministerial Department',
+      'non-ministerial': '🏛️ Non-Ministerial Department',
+      agency: '⚙️ Executive Agency',
+      'division-directorate': '⚙️ Division / Directorate',
+    },
+    body: {
+      'executive-ndpb': '📋 Executive NDPB',
+      'advisory-ndpb': '💡 Advisory NDPB',
+      'tribunal': '⚖️ Tribunal',
+      'public-corporation': '🏢 Public Corporation',
+      'royal-charter-body': '📜 Royal Charter Body',
+      other: '🔗 Other Body',
+    },
+    group: {
+      cabinet: '⭐ Cabinet',
+      'other-group': '⭐ Group',
+    },
+  }
+  return labels[category]?.[subtype] || 'Unknown'
+}
+
+const getBodyEmoji = (subtype: string) =>
+  subtype === 'executive-ndpb' ? '📋' :
+  subtype === 'advisory-ndpb' ? '💡' :
+  subtype === 'tribunal' ? '⚖️' :
+  subtype === 'public-corporation' ? '🏢' :
+  subtype === 'royal-charter-body' ? '📜' : '🔗'
+
+// A related element in the Info tab: a real button, so it can be reached and opened by keyboard
+function RelatedItem({ element, secondary, onSelect }: { element: GovElement; secondary?: boolean; onSelect: (id: string) => void }) {
+  const color = getElementColor(element.category, element.subtype)
+  return (
+    <li>
+      <button
+        type="button"
+        className={`relationship-item${secondary ? ' relationship-item-secondary' : ''}`}
+        onClick={() => onSelect(element.id)}
+        style={{ borderLeftColor: color }}
+      >
+        <span className="item-type" style={{ color }} aria-hidden="true">
+          {element.category === 'official' ? '👤' : element.category === 'department' ? '🏛️' : element.category === 'group' ? '⭐' : getBodyEmoji(element.subtype)}
+        </span>
+        <span className="item-content">
+          <span className="item-name">{element.name}</span>
+          {element.currentHolder && (
+            <span className="item-subtitle item-holder">{element.currentHolder}</span>
+          )}
+          <span className="item-subtitle" style={{ color }}>
+            {getCategoryLabel(element.category, element.subtype).replace(/^[^\s]*\s/, '')}
+          </span>
+        </span>
+      </button>
+    </li>
+  )
+}
+
 export default function ElementDetails({ elementId, activeTab, onTabChange, onSelectElement, onClose, onOpenCategory, onOpenTag, isMobile }: ElementDetailsProps) {
   const [collapsedSections, setCollapsedSections] = useState<Set<string>>(new Set())
   const [activePowerTypes, setActivePowerTypes] = useState<Set<string>>(new Set(['power', 'duty', 'function', 'responsibility']))
@@ -44,6 +110,19 @@ export default function ElementDetails({ elementId, activeTab, onTabChange, onSe
     if (overlap < 0) scroller.scrollTop += overlap
   }, [onTabChange])
 
+  // Opening a related element replaces the button that was pressed, which would drop keyboard
+  // focus back to the top of the page. Move it to the new element's heading instead.
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  const focusHeadingRef = useRef(false)
+  const openRelated = useCallback((id: string) => {
+    focusHeadingRef.current = id !== elementId // some staff rows link to the element already open
+    onSelectElement(id)
+  }, [elementId, onSelectElement])
+  useEffect(() => {
+    if (focusHeadingRef.current) headingRef.current?.focus()
+    focusHeadingRef.current = false
+  }, [elementId])
+
   const element = getElement(elementId)
   const connected = getConnectedElements(elementId)
   const powerProfile = powerProfiles[elementId]
@@ -57,50 +136,12 @@ export default function ElementDetails({ elementId, activeTab, onTabChange, onSe
     return <div className="element-details">Element not found</div>
   }
 
-  const getCategoryLabel = (category: string, subtype: string): string => {
-    const labels: Record<string, Record<string, string>> = {
-      official: {
-        'prime-minister': '👑 Prime Minister',
-        'cabinet-minister': '🌟 Cabinet Minister',
-        'junior-minister': '👤 Junior Minister',
-        'civil-servant': '👤 Civil Servant',
-        independent: '👤 Independent Official',
-      },
-      department: {
-        ministerial: '🏛️ Ministerial Department',
-        'non-ministerial': '🏛️ Non-Ministerial Department',
-        agency: '⚙️ Executive Agency',
-        'division-directorate': '⚙️ Division / Directorate',
-      },
-      body: {
-        'executive-ndpb': '📋 Executive NDPB',
-        'advisory-ndpb': '💡 Advisory NDPB',
-        'tribunal': '⚖️ Tribunal',
-        'public-corporation': '🏢 Public Corporation',
-        'royal-charter-body': '📜 Royal Charter Body',
-        other: '🔗 Other Body',
-      },
-      group: {
-        cabinet: '⭐ Cabinet',
-        'other-group': '⭐ Group',
-      },
-    }
-    return labels[category]?.[subtype] || 'Unknown'
-  }
-
   const formatSinceDate = (isoDate: string): string => {
     const [year, month, day] = isoDate.split('-').map(Number)
     const date = new Date(year, month - 1, day)
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
     return `Since ${String(date.getDate()).padStart(2, '0')} ${months[date.getMonth()]} ${date.getFullYear()}`
   }
-
-  const getBodyEmoji = (subtype: string) =>
-    subtype === 'executive-ndpb' ? '📋' :
-    subtype === 'advisory-ndpb' ? '💡' :
-    subtype === 'tribunal' ? '⚖️' :
-    subtype === 'public-corporation' ? '🏢' :
-    subtype === 'royal-charter-body' ? '📜' : '🔗'
 
   // Helper function to determine relationship descriptions
   const getRelationshipLabel = (parent: any, child: any): { parentLabel: string; childLabel: string } => {
@@ -262,29 +303,9 @@ export default function ElementDetails({ elementId, activeTab, onTabChange, onSe
                 {connected.parents.filter(parent => {
                   const { childLabel } = getRelationshipLabel(parent, element)
                   return childLabel === relationshipType
-                }).map(parent => {
-                  const parentColor = getElementColor(parent.category, parent.subtype)
-                  const parentCategoryLabel = getCategoryLabel(parent.category, parent.subtype).replace(/^[^\s]*\s/, '')
-                  return (
-                    <li
-                      key={parent.id}
-                      className="relationship-item"
-                      onClick={() => onSelectElement(parent.id)}
-                      style={{ borderLeftColor: parentColor }}
-                    >
-                      <div className="item-type" style={{ color: parentColor }}>
-                        {parent.category === 'official' ? '👤' : parent.category === 'department' ? '🏛️' : parent.category === 'group' ? '⭐' : getBodyEmoji(parent.subtype)}
-                      </div>
-                      <div className="item-content">
-                        <div className="item-name">{parent.name}</div>
-                        {parent.currentHolder && (
-                          <div className="item-subtitle item-holder">{parent.currentHolder}</div>
-                        )}
-                        <div className="item-subtitle" style={{ color: parentColor }}>{parentCategoryLabel}</div>
-                      </div>
-                    </li>
-                  )
-                })}
+                }).map(parent => (
+                  <RelatedItem key={parent.id} element={parent} onSelect={openRelated} />
+                ))}
               </ul>
             </div>
           )})}
@@ -299,29 +320,9 @@ export default function ElementDetails({ elementId, activeTab, onTabChange, onSe
                   return next
                 })}>{element.category === 'department' ? 'Also led by' : 'Also sponsored by'}</h3>
                 <ul className="element-list">
-                  {connected.secondaryParents.map(parent => {
-                    const parentColor = getElementColor(parent.category, parent.subtype)
-                    const parentCategoryLabel = getCategoryLabel(parent.category, parent.subtype).replace(/^[^\s]*\s/, '')
-                    return (
-                      <li
-                        key={parent.id}
-                        className="relationship-item relationship-item-secondary"
-                        onClick={() => onSelectElement(parent.id)}
-                        style={{ borderLeftColor: parentColor }}
-                      >
-                        <div className="item-type" style={{ color: parentColor }}>
-                          {parent.category === 'official' ? '👤' : parent.category === 'department' ? '🏛️' : parent.category === 'group' ? '⭐' : getBodyEmoji(parent.subtype)}
-                        </div>
-                        <div className="item-content">
-                          <div className="item-name">{parent.name}</div>
-                          {parent.currentHolder && (
-                            <div className="item-subtitle item-holder">{parent.currentHolder}</div>
-                          )}
-                          <div className="item-subtitle" style={{ color: parentColor }}>{parentCategoryLabel}</div>
-                        </div>
-                      </li>
-                    )
-                  })}
+                  {connected.secondaryParents.map(parent => (
+                    <RelatedItem key={parent.id} element={parent} secondary onSelect={openRelated} />
+                  ))}
                 </ul>
               </div>
             )
@@ -350,29 +351,9 @@ export default function ElementDetails({ elementId, activeTab, onTabChange, onSe
                 return next
               })}>{relationshipType.charAt(0).toUpperCase() + relationshipType.slice(1)}</h3>
               <ul className="element-list">
-                {[...primaryItems.map(c => ({ child: c, secondary: false })), ...secondaryItems.map(c => ({ child: c, secondary: true }))].map(({ child, secondary }) => {
-                  const childColor = getElementColor(child.category, child.subtype)
-                  const childCategoryLabel = getCategoryLabel(child.category, child.subtype).replace(/^[^\s]*\s/, '')
-                  return (
-                    <li
-                      key={child.id}
-                      className={`relationship-item${secondary ? ' relationship-item-secondary' : ''}`}
-                      onClick={() => onSelectElement(child.id)}
-                      style={{ borderLeftColor: childColor }}
-                    >
-                      <div className="item-type" style={{ color: childColor }}>
-                        {child.category === 'official' ? '👤' : child.category === 'department' ? '🏛️' : child.category === 'group' ? '⭐' : getBodyEmoji(child.subtype)}
-                      </div>
-                      <div className="item-content">
-                        <div className="item-name">{child.name}</div>
-                        {child.currentHolder && (
-                          <div className="item-subtitle item-holder">{child.currentHolder}</div>
-                        )}
-                        <div className="item-subtitle" style={{ color: childColor }}>{childCategoryLabel}</div>
-                      </div>
-                    </li>
-                  )
-                })}
+                {[...primaryItems.map(c => ({ child: c, secondary: false })), ...secondaryItems.map(c => ({ child: c, secondary: true }))].map(({ child, secondary }) => (
+                  <RelatedItem key={child.id} element={child} secondary={secondary} onSelect={openRelated} />
+                ))}
               </ul>
             </div>
           )})}
@@ -383,13 +364,7 @@ export default function ElementDetails({ elementId, activeTab, onTabChange, onSe
 
   // ── Tab: Powers ────────────────────────────────────────────────────────────
   const renderPowers = () => {
-    if (!powerProfile || powerProfile.powers.length === 0) {
-      return (
-        <div className="tab-empty">
-          <p>No powers, duties, or responsibilities have been recorded for this element yet.</p>
-        </div>
-      )
-    }
+    if (!powerProfile) return null
 
     const typeOrder: Record<string, number> = { power: 0, duty: 1, function: 2, responsibility: 3 }
     const sorted = [...powerProfile.powers].sort((a, b) => (typeOrder[a.powerType] ?? 4) - (typeOrder[b.powerType] ?? 4))
@@ -482,16 +457,16 @@ export default function ElementDetails({ elementId, activeTab, onTabChange, onSe
   }
 
   // ── Tab bar ────────────────────────────────────────────────────────────────
-  const tabs: { id: Tab; label: string; count?: string; empty?: boolean }[] = [
-    { id: 'info', label: 'Info' },
-    { id: 'powers', label: 'Powers', count: powerProfile ? String(powerProfile.powers.length) : undefined, empty: !powerProfile },
-    ...(element.category !== 'official' ? [
-      { id: 'budget' as Tab, label: 'Budget', count: budgetProfile?.budgets[0]?.financialYear, empty: !budgetProfile },
-      { id: 'staff' as Tab, label: 'Staff', count: staffProfile?.grades.total.toLocaleString(), empty: !staffProfile },
-      { id: 'org' as Tab, label: 'Org', count: orgProfile ? String(orgProfile.posts.length) : undefined, empty: !orgProfile },
-    ] : []),
-  ]
-  // Budget/Staff aren't offered for officials — fall back to Info if one was open
+  // Only tabs with something in them are offered
+  const tabs: { id: Tab; label: string; count?: string }[] = [{ id: 'info', label: 'Info' }]
+  if (powerProfile?.powers.length) tabs.push({ id: 'powers', label: 'Powers', count: String(powerProfile.powers.length) })
+  if (element.category !== 'official') {
+    if (budgetProfile?.budgets.length) tabs.push({ id: 'budget', label: 'Budget', count: budgetProfile.budgets[0].financialYear })
+    if (staffProfile) tabs.push({ id: 'staff', label: 'Staff', count: staffProfile.grades.total.toLocaleString() })
+    if (orgProfile) tabs.push({ id: 'org', label: 'Org', count: String(orgProfile.posts.length) })
+  }
+  const hasTabs = tabs.length > 1
+  // The open tab may not exist for this element (e.g. after moving to a related one) — show Info
   const currentTab: Tab = tabs.some(t => t.id === activeTab) ? activeTab : 'info'
 
   // WAI-ARIA tabs pattern: arrow keys / Home / End move between tabs
@@ -517,7 +492,7 @@ export default function ElementDetails({ elementId, activeTab, onTabChange, onSe
           {breadcrumb.map((ancestor, i) => (
             <Fragment key={ancestor.id}>
               {i > 0 && <span className="element-breadcrumb-separator" aria-hidden="true">›</span>}
-              <button onClick={() => onSelectElement(ancestor.id)} title={ancestor.name}>
+              <button onClick={() => openRelated(ancestor.id)} title={ancestor.name}>
                 {ancestor.shortName ?? ancestor.name}
               </button>
             </Fragment>
@@ -526,7 +501,7 @@ export default function ElementDetails({ elementId, activeTab, onTabChange, onSe
       )}
       <div className="element-header">
         <div className="header-content">
-          <h2>{element.name}</h2>
+          <h2 ref={headingRef} tabIndex={-1}>{element.name}</h2>
           <span
             className="element-type category-button"
             onClick={() => onOpenCategory(element.category, element.subtype === 'independent' ? 'other' : element.subtype)}
@@ -546,13 +521,14 @@ export default function ElementDetails({ elementId, activeTab, onTabChange, onSe
         </button>
       </div>
 
-      <div className="tab-bar-wrapper" ref={tabBarWrapperRef}>
+      {/* With only Info to show there is nothing to switch between, so no tab bar */}
+      {hasTabs && <div className="tab-bar-wrapper" ref={tabBarWrapperRef}>
       <div className="tab-bar" role="tablist" aria-label="Element details" onKeyDown={handleTabKeyDown}>
         {tabs.map(tab => (
           <button
             key={tab.id}
             id={`element-tab-${tab.id}`}
-            className={`tab-button${currentTab === tab.id ? ' tab-button-active' : ''}${tab.empty ? ' tab-button-empty' : ''}`}
+            className={`tab-button${currentTab === tab.id ? ' tab-button-active' : ''}`}
             role="tab"
             aria-selected={currentTab === tab.id}
             aria-controls="element-tabpanel"
@@ -564,19 +540,21 @@ export default function ElementDetails({ elementId, activeTab, onTabChange, onSe
           </button>
         ))}
       </div>
-      </div>
+      </div>}
 
-      <div className="tab-content" ref={tabContentRef} id="element-tabpanel" role="tabpanel" aria-labelledby={`element-tab-${currentTab}`}>
+      <div
+        className="tab-content"
+        ref={tabContentRef}
+        id="element-tabpanel"
+        {...(hasTabs && { role: 'tabpanel', 'aria-labelledby': `element-tab-${currentTab}` })}
+      >
         {currentTab === 'info' && renderInfo()}
         {currentTab === 'powers' && renderPowers()}
-        {currentTab === 'budget' && <BudgetTab budgetProfile={budgetProfile} onSelectElement={onSelectElement} />}
+        {currentTab === 'budget' && <BudgetTab budgetProfile={budgetProfile} onSelectElement={openRelated} />}
         {/* key resets the tab's year / scope / chart state when the selected
             element changes, so a new organisation always opens on its latest year */}
-        {currentTab === 'staff' && <StaffTab key={elementId} staffHistory={staffHistory} onSelectElement={onSelectElement} />}
-        {currentTab === 'org' && (orgProfile
-          ? <OrgTab key={elementId} orgProfile={orgProfile} />
-          : <div className="tab-empty"><p>No organogram data is available for this organisation yet.</p></div>
-        )}
+        {currentTab === 'staff' && <StaffTab key={elementId} staffHistory={staffHistory} onSelectElement={openRelated} />}
+        {currentTab === 'org' && orgProfile && <OrgTab key={elementId} orgProfile={orgProfile} />}
       </div>
     </div>
   )

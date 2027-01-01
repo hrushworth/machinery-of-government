@@ -374,7 +374,12 @@ export default function StaffTab({ staffHistory, onSelectElement }: StaffTabProp
                   className={org.orgId && onSelectElement ? 'sot-row-clickable' : ''}
                   onClick={() => org.orgId && onSelectElement && onSelectElement(org.orgId)}
                 >
-                  <td className="sot-org">{org.label}</td>
+                  <td className="sot-org">
+                    {/* The click bubbles to the row; the button makes it reachable by keyboard */}
+                    {org.orgId && onSelectElement
+                      ? <button type="button" className="link-button">{org.label}</button>
+                      : org.label}
+                  </td>
                   <td className="sot-num sot-total">{formatHeadcount(org.grades.total)}</td>
                   <td className="sot-num">{org.grades.scs || '–'}</td>
                   <td className="sot-num">{formatHeadcount(org.grades.g67)}</td>

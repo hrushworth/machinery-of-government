@@ -21,6 +21,12 @@ A React + TypeScript + Vite single-page app for exploring the structure of UK ce
 
 ---
 
+## Reading large files
+
+- Never read `src/App.tsx` whole. Search it, or read only the lines you need.
+
+---
+
 ## Key data files (`src/data/`)
 
 | File | Purpose |
@@ -58,14 +64,14 @@ Each element has:
 Categories and their Cytoscape shapes:
 - `official` → ellipse (pm=heptagon, cabinet-minister=octagon)
 - `department` → rectangle (agency/division-directorate=roundrectangle)
-- `body` → diamond
+- `body` → diamond (public-corporation/royal-charter-body/other=rhomboid, i.e. a parallelogram, in every view, legend and icon)
 - `group` → not rendered in FullView/GravityView (skipped with `el.category === 'group'`)
 
 ---
 
 ## Views (`src/App.tsx` → `viewMode`)
 
-Three views cycling via a single toggle button (shows **current** view name):
+Three views, chosen with the Radial / Gravity / Focus switch (`VIEW_OPTIONS`, `.view-switch`):
 
 | viewMode | Component | Description |
 |----------|-----------|-------------|
@@ -73,7 +79,7 @@ Three views cycling via a single toggle button (shows **current** view name):
 | `'gravity'` | `GravityView` | cytoscape-cola force layout, hierarchical flow (y-axis) |
 | `'focus'` | `OrgChart` | Traditional org chart (hierarchical tree) |
 
-Toggle cycles: focus → radial → gravity → focus.
+Gravity is experimental and deliberately left out of Help.
 
 ---
 
@@ -161,11 +167,11 @@ Matching and ranking live in `src/utils/search.ts` (name, ID, holder, role and d
 
 ### Mobile
 
-Header buttons are hidden and replaced by a fixed bottom nav (Help, Categories, Search, dark toggle, view toggle, Details when selected). The element pane is a draggable bottom sheet (`closed` | `partial` | `full`). Cytoscape handles touch pan/zoom.
+Header buttons are hidden and replaced by a fixed bottom nav (Help, Categories, Search, Details when selected); the view switch, territory and dark toggle stay in the chart toolbar, which wraps to keep clear of the random and reset buttons. Tapping a node previews it in the selection chip, but opening a search result goes straight to its details. The element pane is a draggable bottom sheet (`closed` | `partial` | `full`). Cytoscape handles touch pan/zoom.
 
 ### Tab bar and charts
 
-- `ElementDetails.tsx` tab bar is sticky at the top of the scrolling pane (bleeds into side padding via `--pane-pad-x`); tabs are equal-width (`flex: 1 1 0`) with the count stacked under the label so they never overflow; arrow/Home/End keys switch tabs (roving `tabIndex`); `selectTab` scrolls back to the tab content top if the bar is pinned. Active indicator is `box-shadow: inset 0 -2px 0` (no layout shift); height `3rem`; Budget and Staff tabs are hidden for `category === 'official'` (`currentTab` falls back to Info).
+- `ElementDetails.tsx` tab bar is sticky at the top of the scrolling pane (bleeds into side padding via `--pane-pad-x`); tabs are equal-width (`flex: 1 1 0`) with the count stacked under the label so they never overflow; arrow/Home/End keys switch tabs (roving `tabIndex`); `selectTab` scrolls back to the tab content top if the bar is pinned. Active indicator is `box-shadow: inset 0 -2px 0` (no layout shift); height `3rem`; tabs without data are hidden, as are Budget, Staff and Org for `category === 'official'` (`currentTab` falls back to Info), and the whole bar is hidden when only Info remains. Links to other elements inside the pane go through `openRelated`, which moves focus to the new heading.
 - `BudgetTab`/`StaffTab` pies use Recharts `<Pie data={activePieData}>` with swapped data (no remount) for transitions. Click handler: `onClick={(data: any) => data?.elementId && onSelectElement?.(data.elementId)}` — `PieSectorDataItem` doesn't match the real payload, so keep `any`. Staff pie collapses entries under 2% into a grey "Other" slice; the legend still lists them.
 - `OrgTab` renders a collapsible tree from the flat `reportsTo` post array; initial state collapses nodes whose best child grade is SCS2 or lower (so only SCS4/SCS3 levels show by default). The `organogramProfiles` key must match the element ID in `elements.ts`.
 

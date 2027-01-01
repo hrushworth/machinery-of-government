@@ -20,6 +20,19 @@ import './App.css'
 type PaneKey = 'category' | 'element' | 'search' | 'info' | 'categories'
 const APP_TITLE = 'Machinery of Government'
 
+const VIEW_OPTIONS: { mode: ViewMode; label: string; title: string }[] = [
+  { mode: 'radial', label: 'Radial', title: 'Radial view: the whole of government in rings' },
+  { mode: 'gravity', label: 'Gravity', title: 'Gravity view (experimental)' },
+  { mode: 'focus', label: 'Focus', title: 'Focus view: the selected element and its relations' },
+]
+
+// Body subtypes drawn as parallelograms everywhere; all other bodies are diamonds
+const PARALLELOGRAM_BODIES = ['public-corporation', 'royal-charter-body', 'other']
+
+function ParallelogramLegendShape({ fill, border }: { fill: string; border: string }) {
+  return <svg className="legend-shape" width="18" height="14" viewBox="0 0 18 14"><polygon points="3,13 18,13 15,1 0,1" fill={fill} stroke={border} strokeWidth="1.5"/></svg>
+}
+
 // Tiny SVG shape matching the Cytoscape node shape for each subtype
 function SubtypeShape({ category, subtype }: { category: string; subtype: string }) {
   const color = getElementColor(category, subtype)
@@ -50,6 +63,9 @@ function SubtypeShape({ category, subtype }: { category: string; subtype: string
   } else if (category === 'department' && (subtype === 'agency' || subtype === 'division-directorate')) {
     // Rounded rectangle
     shape = <rect x="1" y="2.5" width={size - 2} height={size - 5} rx="3" fill={color} />
+  } else if (category === 'body' && PARALLELOGRAM_BODIES.includes(subtype)) {
+    // Parallelogram
+    shape = <polygon points={`3.5,${size - 2.5} ${size - 0.5},${size - 2.5} ${size - 3.5},2.5 0.5,2.5`} fill={color} />
   } else if (category === 'body') {
     // Diamond
     shape = <polygon points={`${c},1 ${size - 1},${c} ${c},${size - 1} 1,${c}`} fill={color} />
@@ -411,14 +427,19 @@ function App() {
             />
           )}
           <div className="chart-overlay-buttons">
-            <button
-              className={`view-toggle-btn${viewMode !== 'focus' ? ' view-toggle-btn-active' : ''}`}
-              onClick={() => setViewMode(m => m === 'focus' ? 'radial' : m === 'radial' ? 'gravity' : 'focus')}
-              title={viewMode === 'focus' ? 'Switch to radial view' : viewMode === 'radial' ? 'Switch to gravity view' : 'Switch to focus view'}
-              aria-label={viewMode === 'focus' ? 'Radial view' : viewMode === 'radial' ? 'Gravity view' : 'Focus view'}
-            >
-              {viewMode === 'focus' ? '⊡ Focus' : viewMode === 'radial' ? '⊙ Radial' : '⊝ Gravity (Experimental)'}
-            </button>
+            <div className="view-switch" role="group" aria-label="Chart view">
+              {VIEW_OPTIONS.map(({ mode, label, title }) => (
+                <button
+                  key={mode}
+                  className={`view-toggle-btn${viewMode === mode ? ' view-toggle-btn-active' : ''}`}
+                  onClick={() => setViewMode(mode)}
+                  title={title}
+                  aria-pressed={viewMode === mode}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
             {!isMobile && (
               <button
                 className={`view-toggle-btn${legendVisible ? ' view-toggle-btn-active' : ''}`}
@@ -515,7 +536,7 @@ function App() {
                   <span>Executive NDPB</span>
                 </div>
                 <div className="legend-item" onClick={() => setSelectedCategory({ category: 'body', subtype: 'public-corporation' })} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setSelectedCategory({ category: 'body', subtype: 'public-corporation' })}>
-                  <svg className="legend-shape" width="18" height="14" viewBox="0 0 18 14"><polygon points="3,13 18,13 15,1 0,1" fill="#fad7a0" stroke="#e67e22" strokeWidth="1.5"/></svg>
+                  <ParallelogramLegendShape fill="#fad7a0" border="#e67e22" />
                   <span>Public Corporation</span>
                 </div>
                 {/* Row 2 */}
@@ -524,7 +545,7 @@ function App() {
                   <span>Advisory NDPB</span>
                 </div>
                 <div className="legend-item" onClick={() => setSelectedCategory({ category: 'body', subtype: 'royal-charter-body' })} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setSelectedCategory({ category: 'body', subtype: 'royal-charter-body' })}>
-                  <svg className="legend-shape" width="18" height="14" viewBox="0 0 18 14"><polygon points="3,13 18,13 15,1 0,1" fill="#d7b8e8" stroke="#8e44ad" strokeWidth="1.5"/></svg>
+                  <ParallelogramLegendShape fill="#d7b8e8" border="#8e44ad" />
                   <span>Royal Charter Body</span>
                 </div>
                 {/* Row 3 */}
@@ -533,7 +554,7 @@ function App() {
                   <span>Tribunal</span>
                 </div>
                 <div className="legend-item" onClick={() => setSelectedCategory({ category: 'body', subtype: 'other' })} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setSelectedCategory({ category: 'body', subtype: 'other' })}>
-                  <svg className="legend-shape" width="18" height="14" viewBox="0 0 18 14"><polygon points="3,13 18,13 15,1 0,1" fill="#dae0e0" stroke="#7f8c8d" strokeWidth="1.5"/></svg>
+                  <ParallelogramLegendShape fill="#dae0e0" border="#7f8c8d" />
                   <span>Other Body</span>
                 </div>
               </div>
@@ -556,7 +577,7 @@ function App() {
             {paneResizer('search', 'left', 4, 'search pane')}
             <aside className="details-panel search-panel" style={paneStyle('search')}>
               <SearchPane
-                onSelectElement={selectElement}
+                onSelectElement={(id) => selectElement(id, true)}
                 onClose={() => { setSearchOpen(false); setSearchHighlightIds(null) }}
                 onResultsChange={setSearchHighlightIds}
               />

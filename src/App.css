@@ -84,6 +84,7 @@
 .app-dark .details-panel .tab-label,
 .app-dark .details-panel .power-title,
 .app-dark .details-panel .relationship-name,
+.app-dark .details-panel .item-name,
 .app-dark .details-panel .category-name,
 .app-dark .details-panel .tag-name {
   color: var(--dm-text);
@@ -720,10 +721,44 @@
 .chart-overlay-buttons {
   position: absolute;
   top: 0.6rem;
-  right: 4.9rem;
+  right: 4.9rem; /* clear of each chart's own random and reset buttons */
+  max-width: calc(100% - 5.4rem);
   z-index: 10;
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 0.35rem;
+}
+
+/* Radial / Gravity / Focus: three buttons joined into one control */
+.view-switch {
+  display: flex;
+}
+
+.view-switch .view-toggle-btn {
+  border-radius: 0;
+}
+
+.view-switch .view-toggle-btn:first-child {
+  border-radius: 6px 0 0 6px;
+}
+
+.view-switch .view-toggle-btn:last-child {
+  border-radius: 0 6px 6px 0;
+}
+
+.view-switch .view-toggle-btn + .view-toggle-btn {
+  margin-left: -1.5px;
+}
+
+.view-switch .view-toggle-btn:hover,
+.view-switch .view-toggle-btn:focus-visible {
+  position: relative; /* keep the whole border / focus ring above its neighbours */
+}
+
+.view-toggle-btn:focus-visible {
+  outline: 2px solid #2980b9;
+  outline-offset: 2px;
 }
 
 .view-toggle-btn {
@@ -867,13 +902,6 @@
 
   .chart-container {
     padding-bottom: 116px; /* clear bottom nav + selection chip */
-  }
-
-  .chart-overlay-buttons {
-    left: 0.5rem;
-    right: 0.5rem;
-    flex-wrap: wrap;
-    justify-content: flex-end;
   }
 
   /* Side panels (search, info, categories) become full-screen overlays */
