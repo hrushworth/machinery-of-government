@@ -9480,7 +9480,7 @@ export const govElements: Record<string, GovElement> = {
     category: 'department',
     subtype: 'agency',
     description: 'Registers and licenses drivers and vehicles in Northern Ireland, and regulates approved driving instructors and motorcycle instructors.',
-    infoUrl: 'https://www.nidirect.gov.uk/articles/driver-and-vehicle-agency',
+    infoUrl: 'https://www.infrastructure-ni.gov.uk/articles/driver-and-vehicle-agency',
     parentIds: [],
     tags: ['professional-regulator', 'statutory-regulator', 'sector-transport'],
   },
